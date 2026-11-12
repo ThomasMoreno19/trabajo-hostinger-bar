@@ -540,11 +540,12 @@ class GestorModerador {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({
-          message: "Error desconocido al modificar articulo",
+          error: "Error desconocido al modificar el artículo",
         }));
         throw new Error(
-          errorData.message ||
-            `Error al crear el moderador: ${response.status}`,
+          errorData.error ||
+            errorData.message ||
+            `Error al modificar el artículo: ${response.status}`,
         );
       }
 

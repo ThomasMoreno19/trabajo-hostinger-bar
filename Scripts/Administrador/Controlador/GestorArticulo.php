@@ -831,15 +831,15 @@ class GestorArticulo
   {
     $datos = json_decode(file_get_contents('php://input'), true);
 
-    $id = $datos['id'];
-    $id_rubro = $datos['id_rubro'];
-    $id_empresa = $datos['id_empresa'];
-    $nombre = $datos['nombre'];
-    $descripcion = $datos['descripcion'];
-    $precio1 = $datos['precio1'];
-    $precio2 = $datos['precio2'];
-    $precio3 = $datos['precio3'];
-    $codigo_carta = $datos['codigo_carta'];
+    $id = $datos['id'] ?? null;
+    $id_rubro = $datos['id_rubro'] ?? null;
+    $id_empresa = $datos['id_empresa'] ?? null;
+    $nombre = $datos['nombre'] ?? null;
+    $descripcion = $datos['descripcion'] ?? '';
+    $precio1 = $datos['precio1'] ?? null;
+    $precio2 = $datos['precio2'] ?? null;
+    $precio3 = $datos['precio3'] ?? null;
+    $codigo_carta = $datos['codigo_carta'] ?? '';
 
 
     $cacheFile = $_SERVER['DOCUMENT_ROOT'] . "/cache/articulos_empresa_{$id_empresa}.json";
@@ -847,11 +847,19 @@ class GestorArticulo
       unlink($cacheFile); // Borra cache
     }
 
-    if (empty($nombre) || empty($id) || empty($id_rubro) || empty($precio1) || empty($precio2) || empty($precio3)) {
+    if (
+      !is_numeric($id) || (int)$id <= 0 ||
+      !is_numeric($id_rubro) || (int)$id_rubro <= 0 ||
+      !is_numeric($id_empresa) || (int)$id_empresa <= 0 ||
+      !is_string($nombre) || trim($nombre) === '' ||
+      !is_numeric($precio1) || !is_numeric($precio2) || !is_numeric($precio3)
+    ) {
       http_response_code(400);
       echo json_encode(['error' => 'Faltan datos válidos para modificar el articulo con el id recibido']);
       return;
     }
+
+    $nombre = trim($nombre);
 
     try {
       $articuloModificado = $this->articuloRepositorio->modificar($id, $id_rubro, $nombre, $descripcion, $precio1, $precio2, $precio3, $codigo_carta);
