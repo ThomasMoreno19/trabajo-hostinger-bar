@@ -354,8 +354,10 @@ class GestorArticulo
           'precio2' => $precio2,
           'precio3' => $precio3,
           'codigo_carta' => '',
-          'solo_mesero' => $this->banderaImportacion($fila[$indicePublicaArticulo] ?? 0, "PUBLICA ART en la fila {$numeroFila}"),
-          'solo_mesero_rubro' => $this->banderaImportacion($fila[$indicePublicaRubro] ?? 0, "PUBLICA RUB en la fila {$numeroFila}"),
+          // En el Excel 1 significa público; en la base de datos solo_mesero=1
+          // significa que el elemento no debe aparecer en la carta del cliente.
+          'solo_mesero' => 1 - $this->banderaImportacion($fila[$indicePublicaArticulo] ?? 1, "PUBLICA ART en la fila {$numeroFila}"),
+          'solo_mesero_rubro' => 1 - $this->banderaImportacion($fila[$indicePublicaRubro] ?? 1, "PUBLICA RUB en la fila {$numeroFila}"),
           'no_procesado' => $this->banderaImportacion($fila[$indiceNoProcesado] ?? 0, "NO PROCESA en la fila {$numeroFila}"),
         ];
       }

@@ -139,16 +139,16 @@ class GestorEmpresa
   {
     // 1️⃣ Verificar y decodificar JSON o multipart
     // Si el frontend manda FormData (con archivo), usamos $_POST y $_FILES
-    $nombre = $_POST['nombre'];
-    $telefono = $_POST['telefono'];
-    $ubicacion = $_POST['ubicacion'];
-    $tieneCarrito   = filter_var($_POST['tieneCarrito'], FILTER_VALIDATE_BOOLEAN);
-    $moduloMesero   = filter_var($_POST['moduloMesero'], FILTER_VALIDATE_BOOLEAN);
-    $deshabilitar_excel = filter_var($_POST['deshabilitarExcel'], FILTER_VALIDATE_BOOLEAN);
-    $efectivo       = filter_var($_POST['efectivo'], FILTER_VALIDATE_BOOLEAN);
-    $tarjeta        = filter_var($_POST['tarjeta'], FILTER_VALIDATE_BOOLEAN);
-    $transferencia  = filter_var($_POST['transferencia'], FILTER_VALIDATE_BOOLEAN);
-    $contrasenaMesero = trim($_POST['contrasenaMesero']);
+    $nombre = trim($_POST['nombre'] ?? '');
+    $telefono = trim($_POST['telefono'] ?? '');
+    $ubicacion = trim($_POST['ubicacion'] ?? '');
+    $tieneCarrito   = filter_var($_POST['tieneCarrito'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $moduloMesero   = filter_var($_POST['moduloMesero'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $deshabilitar_excel = filter_var($_POST['deshabilitarExcel'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $efectivo       = filter_var($_POST['efectivo'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $tarjeta        = filter_var($_POST['tarjeta'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $transferencia  = filter_var($_POST['transferencia'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $contrasenaMesero = trim($_POST['contrasenaMesero'] ?? '');
     $imagen = null;
 
     if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] === UPLOAD_ERR_OK) {
@@ -171,6 +171,10 @@ class GestorEmpresa
 
       // 4️⃣ Crear la empresa en la base de datos
       $empresa = $this->empresaRepositorio->crear($nombre, $logo_url, $telefono, $ubicacion, $tieneCarrito, $moduloMesero, $deshabilitar_excel, $efectivo, $tarjeta, $transferencia, $contrasenaMesero);
+
+      if (empty($empresa)) {
+        throw new RuntimeException('No se pudo guardar la empresa en la base de datos.');
+      }
 
       // 5️⃣ Devolver respuesta
       http_response_code(200);

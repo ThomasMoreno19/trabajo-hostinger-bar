@@ -156,7 +156,6 @@ class PantallaAdministrador {
       const TIENE_CARRITO = FORMDATA.get("tieneCarrito") === "true";
       const MODULO_MESERO = FORMDATA.get("moduloMesero") === "true";
       const DESHABILITAR_EXCEL = FORMDATA.get("deshabilitarExcel") === "true";
-      const GESTION_MESERO = FORMDATA.get("gestionMesero") === "true";
       const EFECTIVO = FORMDATA.get("efectivo") === "true";
       const TARJETA = FORMDATA.get("tarjeta") === "true";
       const TRANSFERENCIA = FORMDATA.get("transferencia") === "true";
@@ -173,7 +172,6 @@ class PantallaAdministrador {
           TIENE_CARRITO,
           MODULO_MESERO,
           DESHABILITAR_EXCEL,
-          GESTION_MESERO,
           EFECTIVO,
           TARJETA,
           TRANSFERENCIA,

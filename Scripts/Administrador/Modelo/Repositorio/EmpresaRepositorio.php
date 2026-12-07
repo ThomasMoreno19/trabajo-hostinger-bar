@@ -215,8 +215,8 @@ class EmpresaRepositorio
       $fecha_actual = date('Y-m-d');
       $fecha_actual = date('Y-m-d');
       $stmt = $this->pdo->prepare(
-        "INSERT INTO Empresa (nombre, fecha_creacion, logo_url, telefono, ubicacion, tieneCarrito, moduloMesero, unicoPrecio, deshabilitar_excel, efectivo, tarjeta, transferencia, precio_delivery, precio_espectaculo, contrasenaMesero)
-        VALUES (:nombre, :fecha_actual, :logo_url, :telefono, :ubicacion, :tieneCarrito, :moduloMesero, 1, :deshabilitar_excel, :efectivo, :tarjeta, :transferencia, 1, 1, :contrasenaMesero)"
+        "INSERT INTO Empresa (nombre, fecha_creacion, logo_url, telefono, ubicacion, tieneCarrito, moduloMesero, unicoPrecio, deshabilitar_excel, efectivo, tarjeta, transferencia, precio_delivery, precio_espectaculo, botonPedirCuenta, botonLlamarMesero, contrasenaMesero)
+        VALUES (:nombre, :fecha_actual, :logo_url, :telefono, :ubicacion, :tieneCarrito, :moduloMesero, 1, :deshabilitar_excel, :efectivo, :tarjeta, :transferencia, 1, 1, 1, 0, :contrasenaMesero)"
       );
       $stmt->bindParam(':nombre', $nombre, PDO::PARAM_STR);
       $stmt->bindParam(':logo_url', $logo_url, PDO::PARAM_STR);
