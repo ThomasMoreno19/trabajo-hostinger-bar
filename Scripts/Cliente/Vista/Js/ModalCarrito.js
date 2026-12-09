@@ -8,6 +8,7 @@ class ModalCarrito {
     horarios,
     moduloCarrito,
     esDelivery,
+    onEditarVariantes,
   ) {
     this.carrito = carrito;
     this.empresa = empresa;
@@ -15,6 +16,7 @@ class ModalCarrito {
     this.onFinalizarCompra = onFinalizarCompra;
     this.esMesero = esMesero;
     this.esDelivery = esDelivery;
+    this.onEditarVariantes = onEditarVariantes;
     this.moduloCarrito = moduloCarrito;
     this.horarios = horarios || { horarios: [], noLab: [] };
     this.listaCentral = document.getElementById("lista-central");
@@ -498,7 +500,6 @@ class ModalCarrito {
 
       const precioFormateado = this.carrito.insertarPuntoPrecio(precioBase);
       const subtotalFormateado = this.carrito.insertarPuntoPrecio(subtotal);
-
       const bloque = document.createElement("div");
       bloque.classList.add("bloque-articulo");
       bloque.classList.add(index % 2 === 0 ? "par" : "impar");
@@ -506,7 +507,10 @@ class ModalCarrito {
       bloque.innerHTML = `
         <div class="fila-articulo">
           <div class="nombre-precioUnitario">
-            <div class="col-nombre">${articulo.nombre}</div>
+            <div class="nombre-y-variantes">
+              <div class="col-nombre">${articulo.nombre}</div>
+              <div class="detalle-variantes"></div>
+            </div>
             <div class="col-precio">$${precioFormateado} c/u</div>
           </div>
 
@@ -551,6 +555,19 @@ class ModalCarrito {
       `;
 
       cuerpo.appendChild(bloque);
+      const detalleVariantes = bloque.querySelector(".detalle-variantes");
+      const variantesSeleccionadas = Array.isArray(articulo.variantes)
+        ? articulo.variantes
+        : [];
+      if (variantesSeleccionadas.length) {
+        detalleVariantes.textContent =
+          "Variantes: " +
+          variantesSeleccionadas
+            .map((variante) => `${variante.cantidad} × ${variante.nombre}`)
+            .join(", ");
+      } else {
+        detalleVariantes.remove();
+      }
       const textareas = bloque.querySelectorAll(".observacion-textarea");
 
       textareas.forEach((ta, i) => {
@@ -771,6 +788,8 @@ class ModalCarrito {
             .find((a) => String(a.id) === String(id));
           if (!articulo) return;
 
+          if (this.onEditarVariantes?.(articulo)) return;
+
           if (btnCant.classList.contains("mas") && articulo.cantidad < 15)
             articulo.cantidad = (Number(articulo.cantidad) || 0) + 1;
           else if (
@@ -857,6 +876,9 @@ class ModalCarrito {
       const obs = this.formatearObservacion(a.observaciones || ["", "", ""]);
 
       mensaje += `${id}${nombre}${cant}${obs}\n`;
+      (a.variantes || []).forEach((variante) => {
+        mensaje += `    ${variante.cantidad} × ${variante.nombre}\n`;
+      });
     });
 
     // Teléfono del cliente

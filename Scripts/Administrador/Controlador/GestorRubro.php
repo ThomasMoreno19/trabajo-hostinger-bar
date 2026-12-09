@@ -145,7 +145,7 @@ class GestorRubro
     $nuevaLista = [];
     foreach ($datos as $item) {
       $nombre_rubro = $item['nombre_rubro'] ?? '';
-      $para_mesero = (int)$item['publica_rub'] ?? 0;
+      $para_mesero = (int)($item['publica_rub'] ?? 0);
 
       try {
         // Llama al repositorio para crear el rubro, pasando el id_empresa extraído

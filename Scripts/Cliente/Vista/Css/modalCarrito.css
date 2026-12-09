@@ -104,6 +104,12 @@
   font-weight: bold;
 }
 
+.detalle-variantes {
+  margin-top: 4px;
+  color: #d4b875;
+  font-size: 0.9rem;
+}
+
 .col-precio {
   color: #9b9b9b;
   font-size: 16px;
@@ -137,8 +143,26 @@
 
 .nombre-precioUnitario {
   display: flex;
-  max-width: fit-content;
-  gap: 5px;
+  width: 100%;
+  max-width: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nombre-y-variantes {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nombre-y-variantes .detalle-variantes {
+  margin-top: 0;
+}
+
+.nombre-precioUnitario .col-precio {
+  flex: 0 0 auto;
 }
 
 .observacion-wrapper {

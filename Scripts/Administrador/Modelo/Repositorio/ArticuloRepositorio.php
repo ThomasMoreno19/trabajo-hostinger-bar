@@ -67,7 +67,7 @@ class ArticuloRepositorio
       // ¡Devuelve directamente el array asociativo!
       $articulos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-      return $articulos;
+      return $this->adjuntarVariantes($articulos);
     } catch (PDOException $e) {
       error_log("Error al obtener todos los artículos: " . $e->getMessage());
       return [];
@@ -88,6 +88,7 @@ class ArticuloRepositorio
                     precio2,
                     precio3,
                     codigo_carta,
+                    logo_url,
                     no_procesado,
                     video_url
                 FROM Articulo
@@ -98,7 +99,7 @@ class ArticuloRepositorio
       $stmt->bindParam(':id_empresa', $id_empresa, PDO::PARAM_INT);
       $stmt->execute();
 
-      return $stmt->fetchAll(PDO::FETCH_ASSOC);
+      return $this->adjuntarVariantes($stmt->fetchAll(PDO::FETCH_ASSOC));
     } catch (PDOException $e) {
       error_log("Error al obtener artículos por empresa: " . $e->getMessage());
       return [];
@@ -119,6 +120,7 @@ class ArticuloRepositorio
                     precio2,
                     precio3,
                     codigo_carta,
+                    logo_url,
                     no_procesado,
                     video_url
                 FROM Articulo
@@ -129,11 +131,57 @@ class ArticuloRepositorio
       $stmt->bindParam(':id_empresa', $id_empresa, PDO::PARAM_INT);
       $stmt->execute();
 
-      return $stmt->fetchAll(PDO::FETCH_ASSOC);
+      return $this->adjuntarVariantes($stmt->fetchAll(PDO::FETCH_ASSOC));
     } catch (PDOException $e) {
       error_log("Error al obtener artículos por empresa: " . $e->getMessage());
       return [];
     }
+  }
+
+  private function adjuntarVariantes(array $articulos): array
+  {
+    if (!$articulos) {
+      return $articulos;
+    }
+
+    $pares = [];
+    foreach ($articulos as $articulo) {
+      $pares[(int)$articulo['id'] . ':' . (int)$articulo['id_rubro']] = [
+        (int)$articulo['id'],
+        (int)$articulo['id_rubro'],
+      ];
+    }
+    $marcadores = implode(',', array_fill(0, count($pares), '(?, ?)'));
+    $parametros = [];
+    foreach ($pares as [$id, $idRubro]) {
+      $parametros[] = $id;
+      $parametros[] = $idRubro;
+    }
+    $stmt = $this->pdo->prepare(
+      "SELECT id, id_articulo, id_rubro, nombre, independiente, no_procesa
+       FROM Variante
+       WHERE (id_articulo, id_rubro) IN ({$marcadores})
+       ORDER BY id ASC"
+    );
+    $stmt->execute($parametros);
+
+    $porArticulo = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $variante) {
+      $clave = (int)$variante['id_articulo'] . ':' . (int)$variante['id_rubro'];
+      $porArticulo[$clave][] = [
+        'id' => (int)$variante['id'],
+        'nombre' => $variante['nombre'],
+        'independiente' => (bool)$variante['independiente'],
+        'no_procesa' => (bool)$variante['no_procesa'],
+      ];
+    }
+
+    foreach ($articulos as &$articulo) {
+      $clave = (int)$articulo['id'] . ':' . (int)$articulo['id_rubro'];
+      $articulo['variantes'] = $porArticulo[$clave] ?? [];
+    }
+    unset($articulo);
+    return $articulos;
   }
 
   public function crearPorCsv(int $id, int $id_rubro, int $id_empresa, string $nombre, float $precio1, float $precio2, float $precio3, string $codigo_carta = '', string $descripcion = '', ?string $logo_url = 'Archivos/Logos/Vacio.png'): array

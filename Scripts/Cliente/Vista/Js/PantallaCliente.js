@@ -375,38 +375,50 @@ class PantallaCliente {
       if (!nombre.includes(textoBusqueda)) return;
 
       const clon = articulo.cloneNode(true);
-      if (clon.dataset.no_procesado === "0") {
-        clon.addEventListener("click", () => {
-          this.clonesSeleccionados.push(clon);
-          const id = Number(clon.dataset.articuloId);
-          if (!this.listaArticulosSeleccionados.includes(id)) {
-            clon.classList.add("seleccionado");
-            this.listaArticulosSeleccionados.push(id);
-            this.carrito.agregarArticulo(clon, this.precioActual);
-            this.seleccionarArticulo(id);
-          } else {
-            this.clonesSeleccionados = this.clonesSeleccionados.filter(
-              (c) => c.dataset.articuloId != id,
-            );
-            clon.classList.remove("seleccionado");
-            this.carrito.eliminarArticulo(id);
-            this.listaArticulosSeleccionados =
-              this.listaArticulosSeleccionados.filter((x) => x !== id);
-            this.sacarArticulo(id);
-          }
-          this.cantidadArticulosCarrito.textContent =
-            this.listaArticulosSeleccionados.length;
-          this.botonCarrito.classList.toggle(
-            "hidden",
-            this.listaArticulosSeleccionados.length === 0,
-          );
-        });
-      }
+      this.agregarListenerSeleccionArticulo(clon);
 
       listaPlana.appendChild(clon);
     });
 
     return listaPlana;
+  }
+
+  agregarListenerSeleccionArticulo(elemento) {
+    const noProcesado =
+      elemento.dataset.no_procesado === "1" ||
+      elemento.dataset.no_procesado === "true" ||
+      elemento.classList.contains("no-procesado");
+    if (noProcesado) return;
+
+    elemento.addEventListener("click", (event) => {
+      if (event.target.closest(".btn-ver-video")) return;
+      this.articuloSeleccionado(this.articuloDesdeElemento(elemento));
+    });
+  }
+
+  articuloDesdeElemento(elemento) {
+    let variantes = [];
+    try {
+      variantes = JSON.parse(elemento.dataset.variantes || "[]");
+    } catch (error) {
+      console.error("No se pudieron leer las variantes del artículo:", error);
+    }
+    return {
+      id: Number(elemento.dataset.articuloId),
+      id_rubro: Number(elemento.dataset.idRubro),
+      nombre: elemento.dataset.nombre || "",
+      descripcion: elemento.dataset.descripcion || "",
+      precio1: elemento.dataset.precio1 || "0",
+      precio2: elemento.dataset.precio2 || elemento.dataset.precio1 || "0",
+      precio3: elemento.dataset.precio3 || elemento.dataset.precio1 || "0",
+      codigo_carta: elemento.dataset.codigoCarta || "",
+      video_url: elemento.dataset.videoUrl || "",
+      logo_url: elemento.dataset.logoUrl || "",
+      no_procesado:
+        elemento.dataset.no_procesado === "1" ||
+        elemento.dataset.no_procesado === "true",
+      variantes,
+    };
   }
 
   seleccionarArticulo(id) {
@@ -483,34 +495,7 @@ class PantallaCliente {
 
     articulosFiltrados.forEach((a) => {
       const clon = a.cloneNode(true);
-      if (clon.no_procesado)
-        clon.addEventListener("click", () => {
-          this.clonesSeleccionados.push(clon);
-          const id = Number(clon.dataset.articuloId);
-          if (!this.listaArticulosSeleccionados.includes(id)) {
-            clon.classList.add("seleccionado");
-            this.listaArticulosSeleccionados.push(
-              Number(clon.dataset.articuloId),
-            );
-            this.carrito.agregarArticulo(clon, this.precioActual);
-            this.seleccionarArticulo(id);
-          } else {
-            this.clonesSeleccionados = this.clonesSeleccionados.filter(
-              (c) => c.dataset.articuloId != id,
-            );
-            clon.classList.remove("seleccionado");
-            this.carrito.eliminarArticulo(id);
-            this.listaArticulosSeleccionados =
-              this.listaArticulosSeleccionados.filter((x) => x !== id);
-            this.sacarArticulo(id);
-          }
-          this.cantidadArticulosCarrito.textContent =
-            this.listaArticulosSeleccionados.length;
-          this.botonCarrito.classList.toggle(
-            "hidden",
-            this.listaArticulosSeleccionados.length === 0,
-          );
-        });
+      this.agregarListenerSeleccionArticulo(clon);
       listaPlana.appendChild(clon);
     });
 
@@ -802,71 +787,412 @@ class PantallaCliente {
 
   articuloSeleccionado(articulo) {
     const articuloId = articulo.id;
-    const precioSeleccionado = articulo[`precio${this.precioActual}`];
-    articulo.precio = this.carrito.eliminarPuntoPrecio(precioSeleccionado);
-
-    // Buscar si ya está seleccionado
     const index = this.listaArticulosSeleccionados.findIndex(
-      (id) => id === articuloId,
+      (id) => String(id) === String(articuloId),
     );
-
-    // Buscar el elemento del DOM correspondiente
     const elemento = this.todosLosArticulos.find(
       (e) => e.dataset.articuloId == articuloId,
     );
 
     if (!elemento) return;
 
-    if (index === -1) {
-      // No está seleccionado → agregar
-      this.carrito.agregarArticulo(articulo, this.precioActual);
-      this.listaArticulosSeleccionados.push(articulo.id);
-      elemento.classList.add("seleccionado");
-    } else {
-      // Ya estaba seleccionado → eliminar
+    if (index !== -1) {
       this.carrito.eliminarArticulo(articulo.id);
       this.listaArticulosSeleccionados.splice(index, 1);
       elemento.classList.remove("seleccionado");
       elemento.classList.remove("pulse");
+      this.actualizarContadorCarrito();
+      return;
     }
 
-    if (this.listaArticulosSeleccionados.length > 0) {
-      this.botonCarrito.classList.remove("hidden");
-    } else {
-      this.botonCarrito.classList.add("hidden");
+    if (Array.isArray(articulo.variantes) && articulo.variantes.length > 0) {
+      this.mostrarModalVariantes(articulo, elemento, {
+        mostrarExtras: this.conocerEsMesero(),
+      });
+      return;
     }
-    this.cantidadArticulosCarrito.textContent =
-      this.listaArticulosSeleccionados.length;
+
+    this.carrito.agregarArticulo(articulo, this.precioActual);
+    this.listaArticulosSeleccionados.push(articulo.id);
+    elemento.classList.add("seleccionado");
+    this.actualizarContadorCarrito();
   }
 
-  articuloSeleccionadoPorId(idArticulo) {
-    const articulo = this.todosLosArticulos.find(
-      (a) => a.dataset.articuloId == idArticulo,
-    );
-    articulo[`precio${this.precioActual}`] = this.carrito.eliminarPuntoPrecio(
-      articulo[`precio${this.precioActual}`],
-    );
-    const index = this.listaArticulosSeleccionados.findIndex((id) => {
-      id === articulo.dataset.id;
-    });
-
-    if (index === -1) {
-      this.carrito.agregarArticulo(articulo, this.precioActual);
-      this.listaArticulosSeleccionados.push(articulo.dataset.articuloId);
-      articulo.classList.add("seleccionado");
-    } else {
-      this.carrito.eliminarArticulo(articulo.dataset.articuloId);
-      this.listaArticulosSeleccionados.splice(index, 1);
-      articulo?.classList.remove("seleccionado", "pulse");
-      this.removerSeleccionVisual(articulo.dataset.articuloId);
-    }
-
+  actualizarContadorCarrito() {
     this.cantidadArticulosCarrito.textContent =
       this.listaArticulosSeleccionados.length;
     this.botonCarrito.classList.toggle(
       "hidden",
       this.listaArticulosSeleccionados.length === 0,
     );
+  }
+
+  mostrarModalVariantes(articulo, elementoArticulo, opciones = {}) {
+    document.getElementById("modal-seleccion-variantes")?.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "modal-seleccion-variantes";
+    modal.className = "modal modal-variantes";
+    const scrollYAlAbrir = window.scrollY;
+    const estilosBodyAlAbrir = {
+      position: document.body.style.position,
+      top: document.body.style.top,
+      width: document.body.style.width,
+      overflow: document.body.style.overflow,
+    };
+    const overflowHtmlAlAbrir = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollYAlAbrir}px`;
+    document.body.style.width = "100%";
+    document.body.style.overflow = "hidden";
+
+    const panel = document.createElement("section");
+    panel.className = "panel-variantes";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-labelledby", "titulo-modal-variantes");
+
+    const contenido = document.createElement("div");
+    contenido.className = "contenido-modal-variantes";
+
+    const titulo = document.createElement("h2");
+    titulo.id = "titulo-modal-variantes";
+    titulo.textContent = articulo.nombre;
+    const encabezadoArticulo = document.createElement("div");
+    encabezadoArticulo.className = "encabezado-articulo-variantes";
+    encabezadoArticulo.appendChild(titulo);
+    contenido.appendChild(encabezadoArticulo);
+
+    const esImagen = (url) =>
+      /\.(png|jpe?g|gif|webp)(?:[?#].*)?$/i.test(url || "");
+    const logoDisponible =
+      esImagen(articulo.logo_url) &&
+      !/(?:^|\/)Vacio\.png(?:[?#].*)?$/i.test(articulo.logo_url);
+    const rutaImagen = logoDisponible
+      ? articulo.logo_url
+      : esImagen(articulo.video_url)
+        ? articulo.video_url
+        : "";
+    const mediaUrl =
+      rutaImagen && !/^(?:https?:|data:)/i.test(rutaImagen)
+        ? `/${rutaImagen.replace(/^\/+/, "")}`
+        : rutaImagen;
+    if (mediaUrl) {
+      const imagen = document.createElement("img");
+      imagen.className = "imagen-modal-variantes";
+      imagen.src = mediaUrl;
+      imagen.alt = articulo.nombre;
+      contenido.appendChild(imagen);
+    }
+
+    if (articulo.descripcion) {
+      const descripcion = document.createElement("p");
+      descripcion.className = "descripcion-modal-variantes";
+      descripcion.textContent = articulo.descripcion;
+      contenido.appendChild(descripcion);
+    }
+
+    const cantidadWrap = document.createElement("div");
+    cantidadWrap.className = "cantidad-articulo-variantes";
+    const controlCantidadArticulo = document.createElement("div");
+    controlCantidadArticulo.className = "stepper-cantidad";
+    const bajarCantidadArticulo = document.createElement("button");
+    bajarCantidadArticulo.type = "button";
+    bajarCantidadArticulo.className = "btn-cant menos";
+    bajarCantidadArticulo.textContent = "−";
+    const cantidadArticulo = document.createElement("input");
+    cantidadArticulo.className = "cantidad cantidad-articulo-input";
+    cantidadArticulo.type = "number";
+    cantidadArticulo.min = "1";
+    cantidadArticulo.max = "15";
+    cantidadArticulo.step = "1";
+    cantidadArticulo.value = String(opciones.articuloCarrito?.cantidad || 1);
+    cantidadArticulo.setAttribute("aria-label", "Cantidad del artículo");
+    const subirCantidadArticulo = document.createElement("button");
+    subirCantidadArticulo.type = "button";
+    subirCantidadArticulo.className = "btn-cant mas";
+    subirCantidadArticulo.textContent = "+";
+    controlCantidadArticulo.append(
+      bajarCantidadArticulo,
+      cantidadArticulo,
+      subirCantidadArticulo,
+    );
+    cantidadWrap.appendChild(controlCantidadArticulo);
+    encabezadoArticulo.appendChild(cantidadWrap);
+
+    const mostrarExtras =
+      opciones.mostrarExtras ?? this.conocerEsMesero();
+    const variantes = articulo.variantes
+      .map((variante) => ({
+        ...variante,
+        independiente:
+          variante.independiente === true ||
+          Number(variante.independiente) === 1,
+        no_procesa:
+          variante.no_procesa === true || Number(variante.no_procesa) === 1,
+      }))
+      .filter((variante) => mostrarExtras || !variante.independiente);
+    const variantesGuardadas = opciones.articuloCarrito?.variantes || [];
+    const fijas = variantes.filter((variante) => !variante.independiente);
+    const independientes = variantes.filter(
+      (variante) => variante.independiente,
+    );
+    const entradasCantidad = [];
+
+    const crearGrupo = (nombre, lista, independiente) => {
+      if (!lista.length) return;
+      const grupo = document.createElement("section");
+      grupo.className = independiente
+        ? "grupo-variantes grupo-variantes-independientes"
+        : "grupo-variantes grupo-variantes-fijas";
+      const encabezado = document.createElement("h3");
+      encabezado.textContent = nombre;
+      grupo.appendChild(encabezado);
+
+      lista.forEach((variante) => {
+        const fila = document.createElement("div");
+        fila.className = "fila-variante";
+        if (variante.no_procesa) fila.classList.add("no-procesado");
+
+        const nombreVariante = document.createElement("span");
+        nombreVariante.className = "nombre-variante";
+        nombreVariante.textContent = variante.nombre;
+        fila.appendChild(nombreVariante);
+
+        const stepper = document.createElement("div");
+        stepper.className = "stepper-cantidad";
+        const bajar = document.createElement("button");
+        bajar.type = "button";
+        bajar.className = "btn-cant menos";
+        bajar.textContent = "−";
+        const cantidad = document.createElement("input");
+        cantidad.className = "cantidad cantidad-variante";
+        cantidad.type = "number";
+        cantidad.min = "0";
+        cantidad.max = "15";
+        cantidad.step = "1";
+        const varianteGuardada = variantesGuardadas.find(
+          (guardada) =>
+            (guardada.id != null &&
+              String(guardada.id) === String(variante.id)) ||
+            guardada.nombre === variante.nombre,
+        );
+        cantidad.value = String(varianteGuardada?.cantidad || 0);
+        cantidad.disabled = variante.no_procesa;
+        cantidad.setAttribute(
+          "aria-label",
+          `Cantidad de ${variante.nombre}`,
+        );
+        const subir = document.createElement("button");
+        subir.type = "button";
+        subir.className = "btn-cant mas";
+        subir.textContent = "+";
+        bajar.disabled = variante.no_procesa;
+        subir.disabled = variante.no_procesa;
+        stepper.append(bajar, cantidad, subir);
+        fila.appendChild(stepper);
+        entradasCantidad.push({
+          variante,
+          cantidad,
+          independiente,
+          bajar,
+          subir,
+        });
+        grupo.appendChild(fila);
+      });
+      contenido.appendChild(grupo);
+    };
+
+    crearGrupo("Variantes", fijas, false);
+    if (mostrarExtras) crearGrupo("Extras", independientes, true);
+
+    const acciones = document.createElement("div");
+    acciones.className = "acciones-modal-variantes";
+    const cancelar = document.createElement("button");
+    cancelar.type = "button";
+    cancelar.className = "boton-cancelar-variantes";
+    cancelar.textContent = "Cancelar";
+    const agregar = document.createElement("button");
+    agregar.type = "button";
+    agregar.className = "boton-agregar-variantes";
+    agregar.textContent = "Añadir al carrito";
+    acciones.append(cancelar, agregar);
+    contenido.appendChild(acciones);
+
+    panel.appendChild(contenido);
+    modal.appendChild(panel);
+    document.body.appendChild(modal);
+
+    const cerrarModal = () => {
+      if (!modal.isConnected) return;
+      modal.remove();
+      document.documentElement.style.overflow = overflowHtmlAlAbrir;
+      document.body.style.position = estilosBodyAlAbrir.position;
+      document.body.style.top = estilosBodyAlAbrir.top;
+      document.body.style.width = estilosBodyAlAbrir.width;
+      document.body.style.overflow = estilosBodyAlAbrir.overflow;
+      window.scrollTo(0, scrollYAlAbrir);
+    };
+    cancelar.addEventListener("click", cerrarModal);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) cerrarModal();
+    });
+    const escape = (event) => {
+      if (event.key === "Escape" && modal.isConnected) cerrarModal();
+    };
+    modal.addEventListener("keydown", escape);
+    modal.tabIndex = -1;
+    modal.focus();
+
+    const normalizarCantidad = (input, minimo, maximo) => {
+      const parsed = Number.parseInt(input.value, 10);
+      const cantidad = Number.isFinite(parsed)
+        ? Math.min(maximo, Math.max(minimo, parsed))
+        : minimo;
+      input.value = String(cantidad);
+      return cantidad;
+    };
+
+    const validar = () => {
+      const sumaActualFijas = entradasCantidad.reduce(
+        (total, entrada) =>
+          !entrada.independiente && !entrada.variante.no_procesa
+            ? total + (Number.parseInt(entrada.cantidad.value, 10) || 0)
+            : total,
+        0,
+      );
+      const cantidadProducto = normalizarCantidad(
+        cantidadArticulo,
+        Math.max(1, sumaActualFijas),
+        15,
+      );
+      let totalFijas = 0;
+      entradasCantidad.forEach((entrada) => {
+        const { variante, cantidad, independiente, bajar, subir } = entrada;
+        if (variante.no_procesa) {
+          cantidad.value = "0";
+          cantidad.max = "0";
+          bajar.disabled = true;
+          subir.disabled = true;
+          return;
+        }
+
+        const otrasFijas = independiente
+          ? 0
+          : entradasCantidad.reduce((total, otra) => {
+              if (
+                otra === entrada ||
+                otra.independiente ||
+                otra.variante.no_procesa
+              ) {
+                return total;
+              }
+              return total + (Number.parseInt(otra.cantidad.value, 10) || 0);
+            }, 0);
+        const maximo = independiente
+          ? 15
+          : Math.max(0, cantidadProducto - otrasFijas);
+        cantidad.max = String(maximo);
+        const valor = normalizarCantidad(cantidad, 0, maximo);
+        bajar.disabled = valor <= 0;
+        subir.disabled = valor >= maximo;
+        if (!independiente) totalFijas += valor;
+      });
+
+      const hayFijasDisponibles = fijas.some(
+        (variante) => !variante.no_procesa,
+      );
+      const valido =
+        !hayFijasDisponibles || totalFijas === cantidadProducto;
+      agregar.disabled = !valido;
+      bajarCantidadArticulo.disabled = cantidadProducto <= Math.max(1, totalFijas);
+      subirCantidadArticulo.disabled = cantidadProducto >= 15;
+      return valido;
+    };
+
+    cantidadArticulo.addEventListener("input", validar);
+    cantidadArticulo.addEventListener("change", validar);
+    bajarCantidadArticulo.addEventListener("click", () => {
+      cantidadArticulo.value = String(Number(cantidadArticulo.value) - 1);
+      validar();
+    });
+    subirCantidadArticulo.addEventListener("click", () => {
+      cantidadArticulo.value = String(Number(cantidadArticulo.value) + 1);
+      validar();
+    });
+    entradasCantidad.forEach(({ cantidad, bajar, subir }) => {
+      cantidad.addEventListener("input", validar);
+      cantidad.addEventListener("change", validar);
+      bajar.addEventListener("click", () => {
+        cantidad.value = String(Number(cantidad.value) - 1);
+        validar();
+      });
+      subir.addEventListener("click", () => {
+        cantidad.value = String(Number(cantidad.value) + 1);
+        validar();
+      });
+    });
+    validar();
+
+    agregar.addEventListener("click", () => {
+      if (!validar()) return;
+      const cantidadProducto = Number(cantidadArticulo.value);
+      const seleccionadas = entradasCantidad
+        .filter(
+          ({ variante, cantidad }) =>
+            !variante.no_procesa && Number(cantidad.value) > 0,
+        )
+        .map(({ variante, cantidad, independiente }) => ({
+          id: variante.id,
+          nombre: variante.nombre,
+          independiente,
+          cantidad: Number(cantidad.value),
+        }));
+
+      if (opciones.articuloCarrito) {
+        opciones.articuloCarrito.cantidad = cantidadProducto;
+        opciones.articuloCarrito.variantes = seleccionadas;
+      } else {
+        this.carrito.agregarArticulo(
+          articulo,
+          this.precioActual,
+          cantidadProducto,
+          seleccionadas,
+        );
+        this.listaArticulosSeleccionados.push(articulo.id);
+        elementoArticulo.classList.add("seleccionado");
+        this.actualizarContadorCarrito();
+      }
+      cerrarModal();
+      opciones.onGuardar?.();
+    });
+  }
+
+  editarVariantesDesdeCarrito(articuloCarrito) {
+    const elemento = this.todosLosArticulos.find(
+      (articulo) =>
+        String(articulo.dataset.articuloId) === String(articuloCarrito.id),
+    );
+    if (!elemento) return false;
+
+    const articulo = this.articuloDesdeElemento(elemento);
+    if (!articulo.variantes.length) return false;
+
+    this.mostrarModalVariantes(articulo, elemento, {
+      articuloCarrito,
+      mostrarExtras: this.conocerEsMesero(),
+      onGuardar: () => this.modalCarrito?.renderCarrito(),
+    });
+    return true;
+  }
+
+  articuloSeleccionadoPorId(idArticulo) {
+    const articulo = this.todosLosArticulos.find(
+      (a) => a.dataset.articuloId == idArticulo,
+    );
+    if (!articulo) return;
+    this.articuloSeleccionado(this.articuloDesdeElemento(articulo));
   }
 
   abrirModalCarrito() {
@@ -887,6 +1213,7 @@ class PantallaCliente {
       this.horarios,
       this.empresa.tieneCarrito,
       this.esDelivery,
+      (articulo) => this.editarVariantesDesdeCarrito(articulo),
     );
     this.listaCentral.classList.add("hidden");
     this.modalCarrito.abrirModalCarrito();

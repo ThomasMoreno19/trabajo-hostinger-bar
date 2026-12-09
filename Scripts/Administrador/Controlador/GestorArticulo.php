@@ -227,7 +227,7 @@ class GestorArticulo
         'precio2' => $articulo['precio2'],
         'precio3' => $articulo['precio3'],
         'codigo_carta' => $articulo['codigo_carta_articulo'] ?? '',
-        'solo_mesero' => $articulo['publica_art'] ?? 0,
+        'solo_mesero' => (int)($articulo['publica_art'] ?? 0),
         'no_procesado' => $articulo['no_procesado'] ?? 0,
       ];
     }
@@ -282,8 +282,16 @@ class GestorArticulo
       }
 
       $unicoPrecio = (bool)$empresa['unicoPrecio'];
-      $this->validarEncabezadosExcel($filas[1] ?? null, $unicoPrecio);
-      $maximoIndiceColumna = $unicoPrecio ? 7 : 9;
+      $encabezados = $filas[1] ?? null;
+      $rubroEnCuarta = is_array($encabezados)
+        && in_array($this->normalizarEncabezadoExcel($encabezados[3] ?? null), ['rubro', 'categoria'], true);
+      $rubroEnSexta = is_array($encabezados)
+        && in_array($this->normalizarEncabezadoExcel($encabezados[5] ?? null), ['rubro', 'categoria'], true);
+      // El formato del archivo prevalece sobre la configuración de la empresa:
+      // un CSV con los tres importes debe conservar sus tres precios.
+      $unicoPrecioArchivo = $rubroEnCuarta ? true : ($rubroEnSexta ? false : $unicoPrecio);
+      $this->validarEncabezadosExcel($encabezados, $unicoPrecioArchivo);
+      $maximoIndiceColumna = $unicoPrecioArchivo ? 9 : 11;
       $filasValidadas = [];
       $ids = [];
 
@@ -301,18 +309,18 @@ class GestorArticulo
 
         for ($columna = $maximoIndiceColumna + 1; $columna < count($fila); $columna++) {
           if ($this->tieneValorExcel($fila[$columna] ?? null)) {
-            $plantilla = $unicoPrecio ? 'Articulos1Importe.xlsx' : 'Articulos.xlsx';
+            $plantilla = $unicoPrecioArchivo ? 'formato de un importe o CSV' : 'formato de tres importes o CSV';
             throw new InvalidArgumentException(
               "La fila {$numeroFila} tiene datos en columnas que no corresponden al formato de la empresa. Usá {$plantilla}."
             );
           }
         }
 
-        $indiceRubro = $unicoPrecio ? 3 : 5;
-        $indicesObligatorios = $unicoPrecio ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+        $indiceRubro = $unicoPrecioArchivo ? 3 : 5;
+        $indicesObligatorios = $unicoPrecioArchivo ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
         foreach ($indicesObligatorios as $indiceColumna) {
           if (!$this->tieneValorExcel($fila[$indiceColumna] ?? null)) {
-            $plantilla = $unicoPrecio ? 'Articulos1Importe.xlsx' : 'Articulos.xlsx';
+            $plantilla = $unicoPrecioArchivo ? 'formato de un importe o CSV' : 'formato de tres importes o CSV';
             throw new InvalidArgumentException(
               "La fila {$numeroFila} no tiene todas las columnas requeridas para esta empresa. Usá {$plantilla}."
             );
@@ -331,15 +339,17 @@ class GestorArticulo
           throw new InvalidArgumentException("La fila {$numeroFila} debe incluir el nombre del artículo y el rubro.");
         }
 
-        $indiceDescripcion = $unicoPrecio ? 4 : 6;
-        $indicePublicaArticulo = $unicoPrecio ? 5 : 7;
-        $indicePublicaRubro = $unicoPrecio ? 6 : 8;
-        $indiceNoProcesado = $unicoPrecio ? 7 : 9;
+        $indiceDescripcion = $unicoPrecioArchivo ? 4 : 6;
+        $indicePublicaArticulo = $unicoPrecioArchivo ? 5 : 7;
+        $indicePublicaRubro = $unicoPrecioArchivo ? 6 : 8;
+        $indiceNoProcesado = $unicoPrecioArchivo ? 7 : 9;
+        $indiceCodigoCarta = $unicoPrecioArchivo ? 8 : 10;
+        $indiceVariantes = $unicoPrecioArchivo ? 9 : 11;
         $precio1 = $this->numeroImportacion($fila[2] ?? null, "precio 1 en la fila {$numeroFila}");
-        $precio2 = $unicoPrecio
+        $precio2 = $unicoPrecioArchivo
           ? $precio1
           : $this->numeroImportacion($fila[3] ?? null, "precio 2 en la fila {$numeroFila}");
-        $precio3 = $unicoPrecio
+        $precio3 = $unicoPrecioArchivo
           ? $precio1
           : $this->numeroImportacion($fila[4] ?? null, "precio 3 en la fila {$numeroFila}");
         $descripcion = $this->textoImportacion($fila[$indiceDescripcion] ?? '', "composición en la fila {$numeroFila}");
@@ -353,12 +363,12 @@ class GestorArticulo
           'precio1' => $precio1,
           'precio2' => $precio2,
           'precio3' => $precio3,
-          'codigo_carta' => '',
-          // En el Excel 1 significa público; en la base de datos solo_mesero=1
-          // significa que el elemento no debe aparecer en la carta del cliente.
-          'solo_mesero' => 1 - $this->banderaImportacion($fila[$indicePublicaArticulo] ?? 1, "PUBLICA ART en la fila {$numeroFila}"),
-          'solo_mesero_rubro' => 1 - $this->banderaImportacion($fila[$indicePublicaRubro] ?? 1, "PUBLICA RUB en la fila {$numeroFila}"),
+          'codigo_carta' => $this->textoImportacion($fila[$indiceCodigoCarta] ?? '', "CARTA en la fila {$numeroFila}"),
+          // PUBLICA ART y PUBLICA RUB se copian como banderas 0/1 a SoloMesero.
+          'solo_mesero' => $this->banderaImportacion($fila[$indicePublicaArticulo] ?? 1, "PUBLICA ART en la fila {$numeroFila}"),
+          'solo_mesero_rubro' => $this->banderaImportacion($fila[$indicePublicaRubro] ?? 1, "PUBLICA RUB en la fila {$numeroFila}"),
           'no_procesado' => $this->banderaImportacion($fila[$indiceNoProcesado] ?? 0, "NO PROCESA en la fila {$numeroFila}"),
+          'variantes' => $this->variantesImportacion($fila[$indiceVariantes] ?? '', $numeroFila),
         ];
       }
 
@@ -410,6 +420,13 @@ class GestorArticulo
            no_procesado = VALUES(no_procesado),
            aparece_en_csv = 1"
       );
+      $borrarVariantes = $this->pdo->prepare(
+        'DELETE FROM Variante WHERE id_articulo = :id_articulo AND id_rubro = :id_rubro'
+      );
+      $guardarVariante = $this->pdo->prepare(
+        'INSERT INTO Variante (id_articulo, id_rubro, nombre, independiente, no_procesa)
+         VALUES (:id_articulo, :id_rubro, :nombre, :independiente, :no_procesa)'
+      );
 
       foreach ($filasValidadas as $articulo) {
         $buscarRubro->execute([
@@ -447,6 +464,20 @@ class GestorArticulo
           ':solo_mesero' => $articulo['solo_mesero'],
           ':no_procesado' => $articulo['no_procesado'],
         ]);
+
+        $borrarVariantes->execute([
+          ':id_articulo' => $articulo['id'],
+          ':id_rubro' => $id_rubro,
+        ]);
+        foreach ($articulo['variantes'] as $variante) {
+          $guardarVariante->execute([
+            ':id_articulo' => $articulo['id'],
+            ':id_rubro' => $id_rubro,
+            ':nombre' => $variante['nombre'],
+            ':independiente' => $variante['independiente'],
+            ':no_procesa' => $variante['no_procesa'],
+          ]);
+        }
       }
 
       if ($modo === 'sincronizar') {
@@ -533,8 +564,10 @@ class GestorArticulo
         5 => [['publicaart', 'publicaarticulo'], 'PUBLICA ART'],
         6 => [['publicarub', 'publicarubro'], 'PUBLICA RUB'],
         7 => [['noprocesa', 'noprocesado', 'noprocesar'], 'NO PROCESA'],
+        8 => [['carta', 'codigocarta'], 'CARTA'],
+        9 => [['variantes', 'variante'], 'VARIANTES'],
       ];
-      $maximaColumna = 7;
+      $maximaColumna = 9;
     } else {
       $esperados[2] = [['importe', 'importe1', 'precio', 'precio1'], 'precio 1'];
       $esperados[3] = [['importe', 'importe2', 'precio', 'precio2'], 'precio 2'];
@@ -545,8 +578,10 @@ class GestorArticulo
         7 => [['publicaart', 'publicaarticulo'], 'PUBLICA ART'],
         8 => [['publicarub', 'publicarubro'], 'PUBLICA RUB'],
         9 => [['noprocesa', 'noprocesado', 'noprocesar'], 'NO PROCESA'],
+        10 => [['carta', 'codigocarta'], 'CARTA'],
+        11 => [['variantes', 'variante'], 'VARIANTES'],
       ];
-      $maximaColumna = 9;
+      $maximaColumna = 11;
     }
 
     foreach ($esperados as $indice => [$nombresAceptados, $nombreColumna]) {
@@ -662,6 +697,43 @@ class GestorArticulo
       return 0;
     }
     throw new InvalidArgumentException("{$campo} debe indicar 0 o 1.");
+  }
+
+  private function variantesImportacion($valor, int $numeroFila): array
+  {
+    $texto = $this->textoImportacion($valor, "VARIANTES en la fila {$numeroFila}");
+    if ($texto === '') {
+      return [];
+    }
+
+    $variantes = [];
+    foreach (explode('/', $texto) as $parte) {
+      $parte = trim($parte);
+      $independiente = 0;
+      $noProcesa = 0;
+      if (preg_match('/^(?:(N):)?([FI]):(.+)$/i', $parte, $coincidencias)) {
+        $noProcesa = !empty($coincidencias[1]) ? 1 : 0;
+        $independiente = strtoupper($coincidencias[2]) === 'I' ? 1 : 0;
+        $nombre = trim($coincidencias[3]);
+      } elseif (preg_match('/^N:(.+)$/i', $parte, $coincidencias)) {
+        // N:Nombre equivale a una variante fija que no se procesa.
+        $noProcesa = 1;
+        $nombre = trim($coincidencias[1]);
+      } else {
+        throw new InvalidArgumentException(
+          "La variante '{$parte}' en la fila {$numeroFila} debe tener formato F:Nombre, I:Nombre, N:Nombre, N:F:Nombre o N:I:Nombre."
+        );
+      }
+      if ($nombre === '') {
+        throw new InvalidArgumentException("Hay una variante sin nombre en la fila {$numeroFila}.");
+      }
+      $variantes[] = [
+        'nombre' => $nombre,
+        'independiente' => $independiente,
+        'no_procesa' => $noProcesa,
+      ];
+    }
+    return $variantes;
   }
 
   private function borrarCacheImportacion(int $id_empresa): void

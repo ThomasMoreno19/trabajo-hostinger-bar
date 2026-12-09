@@ -10,8 +10,10 @@ class ArticuloVista {
       precio3,
       codigo_carta,
       no_procesado,
+      variantes = [],
       seleccionado = false,
       video_url = null,
+      logo_url = null,
     } = articulo;
     this.id = id;
     this.id_rubro = id_rubro;
@@ -21,9 +23,11 @@ class ArticuloVista {
     this.precio2 = precio2;
     this.precio3 = precio3;
     this.codigo_carta = codigo_carta;
-    this.no_procesado = no_procesado;
+    this.no_procesado = no_procesado === true || Number(no_procesado) === 1;
+    this.variantes = Array.isArray(variantes) ? variantes : [];
     this.seleccionado = seleccionado;
     this.video_url = video_url;
+    this.logo_url = logo_url;
     this.videoSVG = `<svg width="35px" height="35px" viewBox="3 3 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path opacity="0.25" fill-rule="evenodd" clip-rule="evenodd" d="M12 3C4.5885 3 3 4.5885 3 12C3 19.4115 4.5885 21 12 21C19.4115 21 21 19.4115 21 12C21 4.5885 19.4115 3 12 3ZM15.224 13.0171C16.011 12.5674 16.011 11.4326 15.224 10.9829L10.7817 8.44446C10.0992 8.05446 9.25 8.54727 9.25 9.33333L9.25 14.6667C9.25 15.4527 10.0992 15.9455 10.7817 15.5555L15.224 13.0171Z" fill="#ffffff"/>
       <path d="M3 12C3 4.5885 4.5885 3 12 3C19.4115 3 21 4.5885 21 12C21 19.4115 19.4115 21 12 21C4.5885 21 3 19.4115 3 12Z" stroke="#ffffff00" stroke-width="2"/>
@@ -41,6 +45,11 @@ class ArticuloVista {
     divArticulo.dataset.precio2 = this.precio2;
     divArticulo.dataset.precio3 = this.precio3;
     divArticulo.dataset.no_procesado = this.no_procesado;
+    divArticulo.dataset.idRubro = this.id_rubro;
+    divArticulo.dataset.codigoCarta = this.codigo_carta || "";
+    divArticulo.dataset.videoUrl = this.video_url || "";
+    divArticulo.dataset.logoUrl = this.logo_url || "";
+    divArticulo.dataset.variantes = JSON.stringify(this.variantes);
 
     const infoContainer = document.createElement("div");
     infoContainer.classList.add("articulo-info");
@@ -97,14 +106,17 @@ class ArticuloVista {
         const event = new CustomEvent("articuloSeleccionado", { detail: this });
         document.dispatchEvent(event);
 
-        divArticulo.classList.toggle("seleccionado");
+        const callback = window.gestorDeArticulosCallback;
+        if (!paraClientes || typeof callback !== "function") {
+          divArticulo.classList.toggle("seleccionado");
+        }
 
         divArticulo.classList.remove("pulse");
         void divArticulo.offsetWidth;
         divArticulo.classList.add("pulse");
 
-        if (typeof window.gestorDeArticulosCallback === "function") {
-          window.gestorDeArticulosCallback(this);
+        if (typeof callback === "function") {
+          callback(this);
         }
       });
 

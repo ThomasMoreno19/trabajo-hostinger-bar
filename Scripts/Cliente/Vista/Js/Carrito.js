@@ -3,13 +3,14 @@ class Carrito {
     this.articulos = [];
   }
 
-  agregarArticulo(articulo, precio_activo) {
+  agregarArticulo(articulo, precio_activo, cantidad = 1, variantes = []) {
     let copia = {
       id: null,
       nombre: null,
-      cantidad: 1,
+      cantidad,
       precio: null,
       precios: {},
+      variantes: [],
     };
 
     // 🔹 Caso 1: viene como objeto (ArticuloVista)
@@ -37,6 +38,7 @@ class Carrito {
     }
 
     copia.precio = copia.precios[precio_activo];
+    copia.variantes = variantes.map((variante) => ({ ...variante }));
 
     this.articulos.push(copia);
   }
