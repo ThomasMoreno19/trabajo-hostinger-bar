@@ -65,6 +65,16 @@ class ArticuloVista {
 
     infoContainer.appendChild(pNombre);
 
+    if (this.variantes.length > 0) {
+      const pVariantes = document.createElement("p");
+      pVariantes.classList.add("variantes-articulo");
+      pVariantes.textContent = this.variantes
+        .map((variante) => variante.nombre)
+        .filter(Boolean)
+        .join(", ");
+      infoContainer.appendChild(pVariantes);
+    }
+
     const precioActual = this[`precio${precio_activo}`] ?? this.precio1;
     const pPrecio = document.createElement("p");
     pPrecio.id = "id-articulo";
