@@ -97,8 +97,16 @@
 
 p.descripcion {
   color: #9f9f9f;
-  font-size: 17px;
+  font-size: 14px;
   align-self: self-start;
+  margin: 4px 5px 0;
+  text-align: left;
+}
+
+.articulo p.variantes-articulo {
+  margin: 4px 5px 0;
+  color: #d4b875;
+  font-size: calc(0.9rem - 1px);
 }
 
 .no-procesado {
