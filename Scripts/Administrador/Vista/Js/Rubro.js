@@ -82,11 +82,24 @@ class RubroVista {
                     <input type="text" id="nombre" name="nombre" value="${nombre}" required> 
                 </div> 
                 <div class="form-group"> 
-                    <label for="nombre">Imagen:</label> 
-                    <input type="file" id="imagen" name="imagen" accept="image/*"> 
+                    <label>Imagen:</label>
+                    <input type="file" id="imagen" name="imagen" accept="image/*" hidden>
+                    <div style="position: relative; display: inline-block; margin-top: 8px; border: 2px dashed #888; border-radius: 8px;">
+                      <button type="button" id="selector-imagen-rubro" aria-label="Agregar o cambiar imagen" style="display: block; padding: 4px; border: 0; background: none; cursor: pointer;">
+                        <img
+                          id="preview-imagen-rubro"
+                          src="${this.logo_url && !this.logo_url.endsWith("Vacio.png") ? this.logo_url : "../../../../Archivos/Iconos/image.svg"}"
+                          alt="Imagen actual del rubro"
+                          style="display: block; width: 180px; height: 140px; object-fit: contain;"
+                        >
+                      </button>
+                      <button type="button" id="boton-eliminar-imagen-rubro" aria-label="Eliminar imagen" title="Eliminar imagen" style="position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; padding: 5px; border: 0; border-radius: 5px; background: rgba(0, 0, 0, 0.15); cursor: pointer;">
+                        <img src="../../../../Archivos/Iconos/trash.svg" alt="" width="20" height="20" style="display: block; filter: invert(16%) sepia(96%) saturate(7481%) hue-rotate(358deg) brightness(96%) contrast(115%);">
+                      </button>
+                    </div>
                 </div> 
                 <button type="button" class="submit-button" id="boton-subir-video-rubro">Subir video</button>
-                <button type="submit" class="submit-button" id="boton-modificar-rubro">Enviar</button> 
+                <button type="submit" class="submit-button" id="boton-modificar-rubro">Guardar</button> 
             </form> `;
     modalModificarContenido.innerHTML = htmlContent;
     modalModificar.appendChild(modalModificarContenido);

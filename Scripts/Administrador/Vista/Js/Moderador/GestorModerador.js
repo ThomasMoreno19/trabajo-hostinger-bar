@@ -518,6 +518,8 @@ class GestorModerador {
     precio2,
     precio3,
     codigo_carta = "",
+    eliminarImagen = false,
+    logo_url = null,
   ) {
     const bodyData = {
       id: id,
@@ -529,6 +531,8 @@ class GestorModerador {
       precio2: precio2,
       precio3: precio3,
       codigo_carta: codigo_carta,
+      eliminar_imagen: eliminarImagen,
+      logo_url: logo_url,
     };
 
     try {

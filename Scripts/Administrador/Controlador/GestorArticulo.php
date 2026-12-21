@@ -914,6 +914,8 @@ class GestorArticulo
     $precio2 = $datos['precio2'] ?? null;
     $precio3 = $datos['precio3'] ?? null;
     $codigo_carta = $datos['codigo_carta'] ?? '';
+    $eliminar_imagen = !empty($datos['eliminar_imagen']);
+    $logo_url = $datos['logo_url'] ?? null;
 
 
     $cacheFile = $_SERVER['DOCUMENT_ROOT'] . "/cache/articulos_empresa_{$id_empresa}.json";
@@ -936,7 +938,7 @@ class GestorArticulo
     $nombre = trim($nombre);
 
     try {
-      $articuloModificado = $this->articuloRepositorio->modificar($id, $id_rubro, $nombre, $descripcion, $precio1, $precio2, $precio3, $codigo_carta);
+      $articuloModificado = $this->articuloRepositorio->modificar($id, $id_rubro, $nombre, $descripcion, $precio1, $precio2, $precio3, $codigo_carta, $eliminar_imagen, $logo_url);
       $this->borrarCacheTodos($id_empresa);
       echo json_encode($articuloModificado);
     } catch (Exception $e) {

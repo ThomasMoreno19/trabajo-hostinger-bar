@@ -305,6 +305,23 @@ class PantallaModerador {
     });
 
     const form = document.getElementById("form-modificar-rubro");
+    let eliminarImagen = false;
+    const selectorImagenRubro = document.getElementById("selector-imagen-rubro");
+    const inputImagenRubro = form.querySelector("#imagen");
+    const previewImagenRubro = form.querySelector("#preview-imagen-rubro");
+    selectorImagenRubro.addEventListener("click", () => inputImagenRubro.click());
+    inputImagenRubro.addEventListener("change", () => {
+      const archivo = inputImagenRubro.files[0];
+      if (archivo) {
+        previewImagenRubro.src = URL.createObjectURL(archivo);
+        eliminarImagen = false;
+      }
+    });
+    document.getElementById("boton-eliminar-imagen-rubro").addEventListener("click", () => {
+      eliminarImagen = true;
+      inputImagenRubro.value = "";
+      previewImagenRubro.src = "../../../../Archivos/Iconos/image.svg";
+    });
     const botonEnviarDatos = document.getElementById("boton-modificar-rubro");
     botonEnviarDatos.addEventListener("click", async (event) => {
       event.preventDefault();
@@ -322,7 +339,7 @@ class PantallaModerador {
           rubro.id_empresa,
           nombre,
           imagen,
-          rubro.logo_url,
+          eliminarImagen ? "/Archivos/Logos/Vacio.png" : rubro.logo_url,
         );
         if (rubroModificado) {
           document.body.removeChild(modal);
@@ -368,11 +385,31 @@ class PantallaModerador {
     });
 
     const form = modal.querySelector("#form-modificar-articulo");
+    let eliminarImagen = false;
+    const inputImagenArticulo = form.querySelector("#imagen-articulo");
+    const previewImagenArticulo = form.querySelector("#preview-imagen-articulo");
+    modal.querySelector("#selector-imagen-articulo").addEventListener("click", () => inputImagenArticulo.click());
+    inputImagenArticulo.addEventListener("change", () => {
+      const archivo = inputImagenArticulo.files[0];
+      if (archivo) {
+        previewImagenArticulo.src = URL.createObjectURL(archivo);
+        eliminarImagen = false;
+      }
+    });
+    modal.querySelector("#boton-eliminar-imagen-articulo").addEventListener("click", () => {
+      eliminarImagen = true;
+      inputImagenArticulo.value = "";
+      previewImagenArticulo.src = "../../../../Archivos/Iconos/image.svg";
+    });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const formData = new FormData(form);
 
       try {
+        const archivoImagen = formData.get("imagen");
+        const logoUrl = archivoImagen?.size
+          ? await this.gestor.subirImagen(archivoImagen, articulo.logo_url)
+          : null;
         await this.gestor.modificarArticulo(
           articulo.id,
           articulo.id_rubro,
@@ -383,6 +420,8 @@ class PantallaModerador {
           formData.get("precio2"),
           formData.get("precio3"),
           formData.get("codigo-carta") || "",
+          eliminarImagen,
+          logoUrl,
         );
 
         document.body.removeChild(modal);

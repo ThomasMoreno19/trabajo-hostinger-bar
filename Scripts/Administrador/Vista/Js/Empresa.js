@@ -980,6 +980,7 @@ class EmpresaVista {
         <button id="qr-carta-local" class="qr-button">Carta como cliente en el local</button>
 
         <button id="qr-carta-fuera" class="qr-button">Carta como cliente fuera del local (Delivery)</button>
+        <button id="qr-carta-solo-lectura" class="qr-button">Carta de solo lectura (sin pedidos)</button>
         <button id="qr-carta-mesero" class="qr-button">Carta como mesero (Registración de pedidos)</button>
       </div>
 
@@ -1006,6 +1007,10 @@ class EmpresaVista {
 
     modalQR.querySelector("#qr-carta-fuera").addEventListener("click", () => {
       this.generarQR(`${baseURL}/carta/${this.id}`, "carta-delivery");
+    });
+
+    modalQR.querySelector("#qr-carta-solo-lectura").addEventListener("click", () => {
+      this.generarQR(`${baseURL}/carta/${this.id}/consulta`, "carta-solo-lectura");
     });
 
     modalQR.querySelector("#qr-carta-mesero").addEventListener("click", () => {

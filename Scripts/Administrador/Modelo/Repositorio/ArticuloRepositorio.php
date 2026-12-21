@@ -283,7 +283,7 @@ class ArticuloRepositorio
     }
   }
 
-  public function modificar(int $id, int $id_rubro, string $nombre, string $descripcion, string $precio1, string $precio2, string $precio3, string $codigo_carta): bool
+  public function modificar(int $id, int $id_rubro, string $nombre, string $descripcion, string $precio1, string $precio2, string $precio3, string $codigo_carta, bool $eliminarImagen = false, ?string $logo_url = null): bool
   {
     try {
       $stmt = $this->pdo->prepare(
@@ -293,7 +293,9 @@ class ArticuloRepositorio
                     precio1 = :precio1,
                     precio2 = :precio2,
                     precio3 = :precio3,
-                    codigo_carta = :codigo_carta
+                     codigo_carta = :codigo_carta" . ($eliminarImagen ? ",
+                     logo_url = '/Archivos/Logos/Vacio.png'" : ($logo_url !== null ? ",
+                     logo_url = :logo_url" : "")) . "
                  WHERE id = :id AND id_rubro = :id_rubro;"
       );
 
@@ -305,6 +307,9 @@ class ArticuloRepositorio
       $stmt->bindParam(':precio2', $precio2, PDO::PARAM_STR);
       $stmt->bindParam(':precio3', $precio3, PDO::PARAM_STR);
       $stmt->bindParam(':codigo_carta', $codigo_carta, PDO::PARAM_STR);
+      if (!$eliminarImagen && $logo_url !== null) {
+        $stmt->bindParam(':logo_url', $logo_url, PDO::PARAM_STR);
+      }
 
       if ($stmt->execute()) {
         return true;

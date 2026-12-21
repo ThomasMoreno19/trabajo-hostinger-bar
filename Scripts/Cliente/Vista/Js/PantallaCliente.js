@@ -10,6 +10,7 @@ class PantallaCliente {
     this.gestor = new GestorCliente();
     this.listaArticulos = document.getElementById("lista-articulos");
     this.listaRubros = document.getElementById("lista-rubros");
+    this.filtroLetrasRubros = document.getElementById("filtro-letras-rubros");
     this.barraBusqueda = document.getElementById("barra-busqueda");
     this.contenedorBarraBusqueda = document.getElementById(
       "contenedor-busqueda",
@@ -19,12 +20,14 @@ class PantallaCliente {
     this.onBuscarGeneral = this.filtrarArticulos.bind(this);
     this.onBuscarRubro = null;
     this.onClickVolver = this.eventClickVolver.bind(this);
+    this.onClickVolverArriba = this.volverArribaRapido.bind(this);
     this.onClickTelefono = this.eventClickTelefono.bind(this);
     this.onClickModalCarrito = this.abrirModalCarrito.bind(this);
     this.onPopState = this.eventPopState.bind(this);
     this.tituloRubros = document.getElementById("titulo-rubros");
     this.loader = document.getElementById("loader");
     this.botonCarrito = document.getElementById("boton-carrito");
+    this.botonVolverArriba = document.getElementById("boton-volver-arriba");
     this.cantidadArticulosCarrito = document.getElementById(
       "cantidad-articulos-carrito",
     );
@@ -41,6 +44,7 @@ class PantallaCliente {
     this.todosLosArticulos = [];
     this.clonesSeleccionados = [];
     this.todosLosRubros = [];
+    this.letraRubroSeleccionada = null;
     this.enVistaRubro = false;
 
     this.MINUTOS_DIA = 1440;
@@ -49,9 +53,11 @@ class PantallaCliente {
   }
 
   async init() {
+    this.soloLectura = this.conocerSlug(3) === "consulta";
+    document.body.classList.toggle("carta-solo-lectura", this.soloLectura);
     const data = await this.gestor.conocerEmpresa(this.conocerSlug(2));
     this.empresa = new EmpresaVista(data);
-    if (this.empresa.tieneCarrito) {
+    if (this.empresa.tieneCarrito && !this.soloLectura) {
       window.gestorDeArticulosCallback = (articulo) => {
         this.articuloSeleccionado(articulo);
       };
@@ -115,14 +121,47 @@ class PantallaCliente {
     this.botonVolver.removeEventListener("click", this.onClickVolver);
     this.botonVolver.addEventListener("click", this.onClickVolver);
 
+    this.botonVolverArriba.removeEventListener(
+      "click",
+      this.onClickVolverArriba,
+    );
+    this.botonVolverArriba.addEventListener(
+      "click",
+      this.onClickVolverArriba,
+    );
+
     window.removeEventListener("popstate", this.onPopState);
     window.addEventListener("popstate", this.onPopState);
+  }
+
+  actualizarBotonVolverArriba(posicionScroll) {
+    this.botonVolverArriba.classList.toggle("hidden", posicionScroll <= 400);
+  }
+
+  volverArribaRapido() {
+    const posicionInicial = window.scrollY;
+    const duracion = 400;
+    const inicio = performance.now();
+
+    const animarScroll = (ahora) => {
+      const progreso = Math.min((ahora - inicio) / duracion, 1);
+      const progresoSuavizado = 1 - Math.pow(1 - progreso, 3);
+
+      window.scrollTo(0, posicionInicial * (1 - progresoSuavizado));
+
+      if (progreso < 1) {
+        requestAnimationFrame(animarScroll);
+      }
+    };
+
+    requestAnimationFrame(animarScroll);
   }
 
   async habilitarVentanaPrincipal() {
     // Cargar y mostrar los rubros y artículos
     this.loader.classList.remove("hidden");
     this.tituloRubros.classList.add("hidden");
+    this.filtroLetrasRubros.classList.add("hidden");
     this.barraBusqueda.classList.add("hidden");
     this.contenedorBarraBusqueda.classList.add("hidden");
     this.listaArticulos.classList.add("hidden");
@@ -132,7 +171,7 @@ class PantallaCliente {
     this.botonCarrito.classList.add("hidden");
 
     this.esDelivery = this.conocerEsDelivery() && this.empresa.tieneCarrito;
-    if (!this.esDelivery || this.conocerEsMesero()) {
+    if ((!this.esDelivery || this.conocerEsMesero()) && !this.soloLectura) {
       this.precioActual = await this.calcularPrecioActual();
       this.observarPrecioActual();
       if (!this.conocerEsMesero()) {
@@ -183,6 +222,7 @@ class PantallaCliente {
     this.aplicarColoresAlternados(this.listaArticulos);
     this.loader.classList.add("hidden");
     this.tituloRubros.classList.remove("hidden");
+    this.filtroLetrasRubros.classList.remove("hidden");
     this.barraBusqueda.classList.remove("hidden");
     this.contenedorBarraBusqueda.classList.remove("hidden");
     this.listaArticulos.classList.remove("hidden");
@@ -194,8 +234,10 @@ class PantallaCliente {
     try {
       // Limpiar las listas antes de cargar nuevos datos
       this.listaRubros.innerHTML = "";
+      this.filtroLetrasRubros.innerHTML = "";
       this.listaArticulos.innerHTML = "";
       this.todosLosArticulos = [];
+      this.todosLosRubros = [];
 
       // Obtener la lista de todos los rubros
       const rubrosRecibidos = await this.gestor.mostrarListaRubros(
@@ -209,10 +251,28 @@ class PantallaCliente {
       }
 
       // 1. Generar la lista de rubros como botones y guardar las referencias
+      let indiceRubrosSinImagen = 0;
       rubrosRecibidos.forEach((rubro) => {
         const rubroVista = new RubroVista(rubro);
         const rubroBoton = rubroVista.mostrarUno(true); // 'mostrarUno' ahora actúa como un botón
+        const logoRubro = String(rubro.logo_url || "").trim();
+        const rubroSinImagen =
+          !logoRubro || /(?:^|\/)Vacio\.png(?:[?#].*)?$/i.test(logoRubro);
+        if (rubroSinImagen) {
+          rubroBoton.classList.add("sin-imagen");
+          const esImpar = indiceRubrosSinImagen % 2 === 0;
+          rubroBoton.classList.toggle("fondo-impar", esImpar);
+          rubroBoton.classList.toggle("fondo-par", !esImpar);
+          indiceRubrosSinImagen += 1;
+        }
+        rubroBoton.dataset.nombreRubro = rubro.nombre;
         rubroBoton.onclick = () => {
+          this.letraRubroSeleccionada = null;
+          this.filtroLetrasRubros.querySelectorAll("button").forEach((boton) => {
+            boton.classList.remove("seleccionado");
+            boton.setAttribute("aria-pressed", "false");
+          });
+          this.filtroLetrasRubros.classList.add("hidden");
           this.barraBusqueda.value = "";
           this.tituloRubros.classList.add("hidden");
           this.filtrarArticulosPorRubro(rubro.id);
@@ -221,6 +281,7 @@ class PantallaCliente {
         this.listaRubros.appendChild(rubroBoton);
         this.todosLosRubros.push(rubroBoton);
       });
+      this.mostrarFiltroLetrasRubros(rubrosRecibidos);
 
       const articulosRecibidos =
         await this.gestor.mostrarListaArticulosPorEmpresa(this.empresa.id);
@@ -256,6 +317,7 @@ class PantallaCliente {
             const elementoArticulo = articuloRecibido.mostrarUna(
               this.precioActual,
               true,
+              !this.soloLectura,
             );
 
             listaArticulosDiv.appendChild(elementoArticulo);
@@ -275,6 +337,50 @@ class PantallaCliente {
       console.error("Error en mostrarTodo:", error);
       this.listaArticulos.innerHTML = `<p class="texto-error"> Error al cargar los datos: ${error.message}. Por favor, recargue la página. </p>`;
     }
+  }
+
+  mostrarFiltroLetrasRubros(rubros) {
+    const inicialDe = (nombre) => {
+      const inicial = String(nombre || "").trim()[0] || "";
+      return inicial.toLocaleLowerCase("es") === "ñ"
+        ? "ñ"
+        : this.normalizarTexto(inicial);
+    };
+    const letras = [...new Set(
+      rubros
+        .map((rubro) => inicialDe(rubro.nombre))
+        .filter(Boolean),
+    )].sort((a, b) => a.localeCompare(b, "es"));
+
+    this.filtroLetrasRubros.innerHTML = "";
+    letras.forEach((letra) => {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.textContent = letra.toLocaleUpperCase("es");
+      boton.setAttribute("aria-label", `Rubros que comienzan con ${boton.textContent}`);
+      boton.setAttribute("aria-pressed", "false");
+      boton.addEventListener("click", () => {
+        this.letraRubroSeleccionada =
+          this.letraRubroSeleccionada === letra ? null : letra;
+        const filtrados = this.todosLosRubros
+          .filter((rubro) => {
+            const inicial = inicialDe(rubro.dataset.nombreRubro);
+            return !this.letraRubroSeleccionada || inicial === this.letraRubroSeleccionada;
+          })
+          .sort((a, b) => a.dataset.nombreRubro.localeCompare(
+            b.dataset.nombreRubro,
+            "es",
+            { sensitivity: "base" },
+          ));
+        this.listaRubros.replaceChildren(...filtrados);
+        this.filtroLetrasRubros.querySelectorAll("button").forEach((otroBoton) => {
+          const activo = otroBoton === boton && this.letraRubroSeleccionada !== null;
+          otroBoton.classList.toggle("seleccionado", activo);
+          otroBoton.setAttribute("aria-pressed", String(activo));
+        });
+      });
+      this.filtroLetrasRubros.appendChild(boton);
+    });
   }
 
   // Al clickear un rubro, mostrar los artículos de ese rubro
@@ -342,6 +448,7 @@ class PantallaCliente {
     // Volver a mostrar la vista inicial
     this.listaArticulos.classList.add("hidden");
     this.listaRubros.classList.remove("hidden");
+    this.filtroLetrasRubros.classList.remove("hidden");
     this.botonVolver.classList.add("hidden");
 
     // Eliminar cualquier lista plana residual
@@ -354,6 +461,7 @@ class PantallaCliente {
   /* Oculta rubros y prepara el contenedor principal */
   ocultarRubrosYPrepararLista() {
     this.listaRubros.classList.add("hidden");
+    this.filtroLetrasRubros.classList.add("hidden");
     this.botonVolver.classList.remove("hidden");
     this.listaArticulos.classList.remove("hidden");
 
@@ -384,6 +492,7 @@ class PantallaCliente {
   }
 
   agregarListenerSeleccionArticulo(elemento) {
+    if (this.soloLectura) return;
     const noProcesado =
       elemento.dataset.no_procesado === "1" ||
       elemento.dataset.no_procesado === "true" ||
@@ -392,7 +501,7 @@ class PantallaCliente {
 
     elemento.addEventListener("click", (event) => {
       if (event.target.closest(".btn-ver-video")) return;
-      this.articuloSeleccionado(this.articuloDesdeElemento(elemento));
+      this.articuloSeleccionado(this.articuloDesdeElemento(elemento), elemento);
     });
   }
 
@@ -432,6 +541,18 @@ class PantallaCliente {
     this.todosLosArticulos.forEach((articulo) => {
       if (articulo.dataset.articuloId == id)
         articulo.classList.remove("seleccionado");
+    });
+  }
+
+  actualizarSeleccionVisual(id, seleccionado) {
+    const elementos = [
+      ...this.todosLosArticulos,
+      ...this.listaArticulos.querySelectorAll(".lista-plana .articulo"),
+    ];
+    elementos.forEach((elemento) => {
+      if (String(elemento.dataset.articuloId) !== String(id)) return;
+      elemento.classList.toggle("seleccionado", seleccionado);
+      if (!seleccionado) elemento.classList.remove("pulse");
     });
   }
 
@@ -539,6 +660,13 @@ class PantallaCliente {
   volverAtras() {
     this.enVistaRubro = false;
     this.limpiarBusqueda();
+    this.letraRubroSeleccionada = null;
+    this.listaRubros.replaceChildren(...this.todosLosRubros);
+    this.filtroLetrasRubros.querySelectorAll("button").forEach((boton) => {
+      boton.classList.remove("seleccionado");
+      boton.setAttribute("aria-pressed", "false");
+    });
+    this.filtroLetrasRubros.classList.remove("hidden");
 
     // Hide the back button and search bar
     this.botonVolver.classList.add("hidden");
@@ -785,37 +913,33 @@ class PantallaCliente {
     }
   }
 
-  articuloSeleccionado(articulo) {
+  articuloSeleccionado(articulo, elementoOrigen = null) {
     const articuloId = articulo.id;
     const index = this.listaArticulosSeleccionados.findIndex(
       (id) => String(id) === String(articuloId),
     );
-    const elemento = this.todosLosArticulos.find(
+    const elementoOriginal = this.todosLosArticulos.find(
       (e) => e.dataset.articuloId == articuloId,
     );
 
+    const elemento = elementoOrigen || elementoOriginal;
     if (!elemento) return;
 
-    if (index !== -1) {
-      this.carrito.eliminarArticulo(articulo.id);
-      this.listaArticulosSeleccionados.splice(index, 1);
-      elemento.classList.remove("seleccionado");
-      elemento.classList.remove("pulse");
-      this.actualizarContadorCarrito();
-      return;
-    }
-
+    const articuloCarrito = index !== -1
+      ? this.carrito.mostrarArticulos().find(
+          (item) => String(item.id) === String(articuloId),
+        )
+      : null;
     if (Array.isArray(articulo.variantes) && articulo.variantes.length > 0) {
       this.mostrarModalVariantes(articulo, elemento, {
         mostrarExtras: this.conocerEsMesero(),
+        articuloCarrito,
+        onGuardar: () => this.modalCarrito?.renderCarrito(),
       });
       return;
     }
 
-    this.carrito.agregarArticulo(articulo, this.precioActual);
-    this.listaArticulosSeleccionados.push(articulo.id);
-    elemento.classList.add("seleccionado");
-    this.actualizarContadorCarrito();
+    this.mostrarModalArticulo(articulo, elemento, articuloCarrito);
   }
 
   actualizarContadorCarrito() {
@@ -825,6 +949,230 @@ class PantallaCliente {
       "hidden",
       this.listaArticulosSeleccionados.length === 0,
     );
+  }
+
+  crearBotonQuitarArticulo(articulo, cerrarModal, despuesDeQuitar) {
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.className = "boton-quitar-articulo";
+    quitar.setAttribute("aria-label", `Quitar ${articulo.nombre} del carrito`);
+    quitar.title = "Quitar del carrito";
+    quitar.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M6 7H5v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7H6zm10.618-3L15 2H9L7.382 4H3v2h18V4z"></path>
+      </svg>
+    `;
+    quitar.addEventListener("click", () => {
+      this.carrito.eliminarArticulo(articulo.id);
+      this.removerSeleccionVisual(articulo.id);
+      cerrarModal();
+      despuesDeQuitar?.();
+    });
+    return quitar;
+  }
+
+  mostrarModalArticulo(articulo, elementoArticulo, articuloCarrito = null) {
+    document.getElementById("modal-seleccion-articulo")?.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "modal-seleccion-articulo";
+    modal.className = "modal modal-variantes";
+    const scrollYAlAbrir = window.scrollY;
+    const estilosBodyAlAbrir = {
+      position: document.body.style.position,
+      top: document.body.style.top,
+      width: document.body.style.width,
+      overflow: document.body.style.overflow,
+    };
+    const overflowHtmlAlAbrir = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollYAlAbrir}px`;
+    document.body.style.width = "100%";
+    document.body.style.overflow = "hidden";
+
+    const panel = document.createElement("section");
+    panel.className = "panel-variantes";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-labelledby", "titulo-modal-articulo");
+
+    const contenido = document.createElement("div");
+    contenido.className = "contenido-modal-variantes";
+    const encabezado = document.createElement("div");
+    encabezado.className = "encabezado-articulo-variantes";
+    const titulo = document.createElement("h2");
+    titulo.id = "titulo-modal-articulo";
+    titulo.textContent = articulo.nombre;
+    encabezado.appendChild(titulo);
+
+    const cantidadWrap = document.createElement("div");
+    cantidadWrap.className = "cantidad-articulo-variantes";
+    const stepper = document.createElement("div");
+    stepper.className = "stepper-cantidad";
+    const bajar = document.createElement("button");
+    bajar.type = "button";
+    bajar.className = "btn-cant menos";
+    bajar.textContent = "−";
+    const cantidad = document.createElement("input");
+    cantidad.className = "cantidad cantidad-articulo-input";
+    cantidad.type = "number";
+    cantidad.min = "0";
+    cantidad.max = "15";
+    cantidad.step = "1";
+    cantidad.value = String(articuloCarrito?.cantidad ?? 1);
+    cantidad.setAttribute("aria-label", "Cantidad del artículo");
+    const subir = document.createElement("button");
+    subir.type = "button";
+    subir.className = "btn-cant mas";
+    subir.textContent = "+";
+    stepper.append(bajar, cantidad, subir);
+    cantidadWrap.appendChild(stepper);
+    contenido.appendChild(encabezado);
+
+    if (articulo.descripcion) {
+      const descripcion = document.createElement("p");
+      descripcion.className = "descripcion-modal-variantes";
+      descripcion.textContent = articulo.descripcion;
+      contenido.appendChild(descripcion);
+    }
+    contenido.appendChild(cantidadWrap);
+
+    const observaciones = [];
+    const observacionesWrap = document.createElement("div");
+    observacionesWrap.className = "observaciones-modal-articulo";
+    for (let i = 0; i < 3; i += 1) {
+      const observacion = document.createElement("textarea");
+      observacion.className = "observacion-modal-articulo";
+      observacion.maxLength = 50;
+      observacion.rows = 3;
+      observacion.placeholder = i === 0 ? "Observaciones del platillo" : "Más observaciones";
+      observacion.value = articuloCarrito?.observaciones?.[i] || "";
+      if (
+        i > 0 &&
+        String(articuloCarrito?.observaciones?.[i - 1] || "").length <= 35
+      ) {
+        observacion.classList.add("hidden");
+      }
+      observaciones.push(observacion);
+      observacionesWrap.appendChild(observacion);
+      observacion.addEventListener("input", () => {
+        if (i < 2 && observacion.value.length > 35) {
+          observaciones[i + 1].classList.remove("hidden");
+        } else if (i < 2 && observacion.value.length <= 35) {
+          for (let siguiente = i + 1; siguiente < 3; siguiente += 1) {
+            observaciones[siguiente].value = "";
+            observaciones[siguiente].classList.add("hidden");
+          }
+        }
+      });
+    }
+    contenido.appendChild(observacionesWrap);
+
+    const acciones = document.createElement("div");
+    acciones.className = "acciones-modal-variantes";
+    const cancelar = document.createElement("button");
+    cancelar.type = "button";
+    cancelar.className = "boton-cancelar-variantes";
+    cancelar.textContent = "Cancelar";
+    const agregar = document.createElement("button");
+    agregar.type = "button";
+    agregar.className = "boton-agregar-variantes";
+    agregar.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="21" r="1"></circle>
+        <circle cx="20" cy="21" r="1"></circle>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+      </svg>
+      <span>Aceptar</span>
+    `;
+    acciones.append(cancelar, agregar);
+    contenido.appendChild(acciones);
+    panel.appendChild(contenido);
+    modal.appendChild(panel);
+    document.body.appendChild(modal);
+
+    const cerrarModal = () => {
+      if (!modal.isConnected) return;
+      modal.remove();
+      document.documentElement.style.overflow = overflowHtmlAlAbrir;
+      document.body.style.position = estilosBodyAlAbrir.position;
+      document.body.style.top = estilosBodyAlAbrir.top;
+      document.body.style.width = estilosBodyAlAbrir.width;
+      document.body.style.overflow = estilosBodyAlAbrir.overflow;
+      window.scrollTo(0, scrollYAlAbrir);
+    };
+    if (articuloCarrito) {
+      encabezado.insertBefore(
+        this.crearBotonQuitarArticulo(
+          articulo,
+          cerrarModal,
+          () => this.modalCarrito?.renderCarrito(),
+        ),
+        titulo,
+      );
+    }
+    cancelar.addEventListener("click", cerrarModal);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) cerrarModal();
+    });
+    modal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") cerrarModal();
+    });
+    modal.tabIndex = -1;
+    modal.focus();
+
+    const normalizarCantidad = () => {
+      const valor = Number.parseInt(cantidad.value, 10);
+      const normalizada = Number.isFinite(valor)
+        ? Math.min(15, Math.max(0, valor))
+        : 0;
+      cantidad.value = String(normalizada);
+      bajar.disabled = normalizada <= 0;
+      subir.disabled = normalizada >= 15;
+    };
+    cantidad.addEventListener("input", normalizarCantidad);
+    cantidad.addEventListener("change", normalizarCantidad);
+    bajar.addEventListener("click", () => {
+      cantidad.value = String(Number(cantidad.value) - 1);
+      normalizarCantidad();
+    });
+    subir.addEventListener("click", () => {
+      cantidad.value = String(Number(cantidad.value) + 1);
+      normalizarCantidad();
+    });
+    normalizarCantidad();
+
+    agregar.addEventListener("click", () => {
+      const cantidadFinal = Number(cantidad.value);
+      if (articuloCarrito) {
+        if (cantidadFinal === 0) {
+          this.carrito.eliminarArticulo(articulo.id);
+          this.listaArticulosSeleccionados = this.listaArticulosSeleccionados.filter(
+            (id) => String(id) !== String(articulo.id),
+          );
+          this.actualizarSeleccionVisual(articulo.id, false);
+        } else {
+          articuloCarrito.cantidad = cantidadFinal;
+          articuloCarrito.observaciones = observaciones.map(
+            (observacion) => observacion.value,
+          );
+        }
+      } else if (cantidadFinal > 0) {
+        this.carrito.agregarArticulo(
+          articulo,
+          this.precioActual,
+          cantidadFinal,
+          [],
+          observaciones.map((observacion) => observacion.value),
+        );
+        this.listaArticulosSeleccionados.push(articulo.id);
+        this.actualizarSeleccionVisual(articulo.id, true);
+      }
+      this.actualizarContadorCarrito();
+      cerrarModal();
+      if (articuloCarrito) this.modalCarrito?.renderCarrito();
+    });
   }
 
   mostrarModalVariantes(articulo, elementoArticulo, opciones = {}) {
@@ -863,6 +1211,40 @@ class PantallaCliente {
     encabezadoArticulo.className = "encabezado-articulo-variantes";
     encabezadoArticulo.appendChild(titulo);
     contenido.appendChild(encabezadoArticulo);
+
+    const observacionesGuardadas =
+      opciones.articuloCarrito?.observaciones || ["", "", ""];
+    const entradasObservacion = [];
+    const observacionesWrap = document.createElement("div");
+    observacionesWrap.className = "observaciones-modal-articulo";
+    for (let i = 0; i < 3; i += 1) {
+      const observacion = document.createElement("textarea");
+      observacion.className = "observacion-modal-articulo";
+      observacion.maxLength = 50;
+      observacion.rows = 3;
+      observacion.placeholder =
+        i === 0 ? "Observaciones del platillo" : "Más observaciones";
+      observacion.value = observacionesGuardadas[i] || "";
+      if (
+        i > 0 &&
+        String(observacionesGuardadas[i - 1] || "").length <= 35
+      ) {
+        observacion.classList.add("hidden");
+      }
+      entradasObservacion.push(observacion);
+      observacionesWrap.appendChild(observacion);
+      observacion.addEventListener("input", () => {
+        if (i < 2 && observacion.value.length > 35) {
+          entradasObservacion[i + 1].classList.remove("hidden");
+        } else if (i < 2 && observacion.value.length <= 35) {
+          for (let siguiente = i + 1; siguiente < 3; siguiente += 1) {
+            entradasObservacion[siguiente].value = "";
+            entradasObservacion[siguiente].classList.add("hidden");
+          }
+        }
+      });
+    }
+    contenido.appendChild(observacionesWrap);
 
     const esImagen = (url) =>
       /\.(png|jpe?g|gif|webp)(?:[?#].*)?$/i.test(url || "");
@@ -904,7 +1286,7 @@ class PantallaCliente {
     const cantidadArticulo = document.createElement("input");
     cantidadArticulo.className = "cantidad cantidad-articulo-input";
     cantidadArticulo.type = "number";
-    cantidadArticulo.min = "1";
+    cantidadArticulo.min = "0";
     cantidadArticulo.max = "15";
     cantidadArticulo.step = "1";
     cantidadArticulo.value = String(opciones.articuloCarrito?.cantidad || 1);
@@ -919,7 +1301,7 @@ class PantallaCliente {
       subirCantidadArticulo,
     );
     cantidadWrap.appendChild(controlCantidadArticulo);
-    encabezadoArticulo.appendChild(cantidadWrap);
+    contenido.appendChild(cantidadWrap);
 
     const mostrarExtras =
       opciones.mostrarExtras ?? this.conocerEsMesero();
@@ -1016,7 +1398,14 @@ class PantallaCliente {
     const agregar = document.createElement("button");
     agregar.type = "button";
     agregar.className = "boton-agregar-variantes";
-    agregar.textContent = "Añadir al carrito";
+    agregar.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="21" r="1"></circle>
+        <circle cx="20" cy="21" r="1"></circle>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+      </svg>
+      <span>Aceptar</span>
+    `;
     acciones.append(cancelar, agregar);
     contenido.appendChild(acciones);
 
@@ -1034,6 +1423,16 @@ class PantallaCliente {
       document.body.style.overflow = estilosBodyAlAbrir.overflow;
       window.scrollTo(0, scrollYAlAbrir);
     };
+    if (opciones.articuloCarrito) {
+      encabezadoArticulo.insertBefore(
+        this.crearBotonQuitarArticulo(
+          articulo,
+          cerrarModal,
+          opciones.onGuardar,
+        ),
+        titulo,
+      );
+    }
     cancelar.addEventListener("click", cerrarModal);
     modal.addEventListener("click", (event) => {
       if (event.target === modal) cerrarModal();
@@ -1055,16 +1454,9 @@ class PantallaCliente {
     };
 
     const validar = () => {
-      const sumaActualFijas = entradasCantidad.reduce(
-        (total, entrada) =>
-          !entrada.independiente && !entrada.variante.no_procesa
-            ? total + (Number.parseInt(entrada.cantidad.value, 10) || 0)
-            : total,
-        0,
-      );
       const cantidadProducto = normalizarCantidad(
         cantidadArticulo,
-        Math.max(1, sumaActualFijas),
+        0,
         15,
       );
       let totalFijas = 0;
@@ -1104,9 +1496,11 @@ class PantallaCliente {
         (variante) => !variante.no_procesa,
       );
       const valido =
-        !hayFijasDisponibles || totalFijas === cantidadProducto;
+        cantidadProducto === 0 ||
+        !hayFijasDisponibles ||
+        totalFijas === cantidadProducto;
       agregar.disabled = !valido;
-      bajarCantidadArticulo.disabled = cantidadProducto <= Math.max(1, totalFijas);
+      bajarCantidadArticulo.disabled = cantidadProducto <= 0;
       subirCantidadArticulo.disabled = cantidadProducto >= 15;
       return valido;
     };
@@ -1151,18 +1545,33 @@ class PantallaCliente {
         }));
 
       if (opciones.articuloCarrito) {
-        opciones.articuloCarrito.cantidad = cantidadProducto;
-        opciones.articuloCarrito.variantes = seleccionadas;
+        if (cantidadProducto === 0) {
+          this.carrito.eliminarArticulo(articulo.id);
+          this.listaArticulosSeleccionados = this.listaArticulosSeleccionados.filter(
+            (id) => String(id) !== String(articulo.id),
+          );
+          this.actualizarSeleccionVisual(articulo.id, false);
+          this.actualizarContadorCarrito();
+        } else {
+          opciones.articuloCarrito.cantidad = cantidadProducto;
+          opciones.articuloCarrito.variantes = seleccionadas;
+          opciones.articuloCarrito.observaciones = entradasObservacion.map(
+            (observacion) => observacion.value,
+          );
+        }
       } else {
-        this.carrito.agregarArticulo(
-          articulo,
-          this.precioActual,
-          cantidadProducto,
-          seleccionadas,
-        );
-        this.listaArticulosSeleccionados.push(articulo.id);
-        elementoArticulo.classList.add("seleccionado");
-        this.actualizarContadorCarrito();
+        if (cantidadProducto > 0) {
+          this.carrito.agregarArticulo(
+            articulo,
+            this.precioActual,
+            cantidadProducto,
+            seleccionadas,
+            entradasObservacion.map((observacion) => observacion.value),
+          );
+          this.listaArticulosSeleccionados.push(articulo.id);
+          this.actualizarSeleccionVisual(articulo.id, true);
+          this.actualizarContadorCarrito();
+        }
       }
       cerrarModal();
       opciones.onGuardar?.();
@@ -1229,31 +1638,14 @@ class PantallaCliente {
   }
 
   removerSeleccionVisual(idArticulo) {
-    idArticulo = Number(idArticulo);
-    // sacar de listaArticulosSeleccionados
     this.listaArticulosSeleccionados = this.listaArticulosSeleccionados.filter(
-      (id) => id !== idArticulo,
+      (id) => String(id) !== String(idArticulo),
     );
 
-    const clon = this.clonesSeleccionados.find(
-      (c) => c.dataset.articuloId == idArticulo,
+    this.clonesSeleccionados = this.clonesSeleccionados.filter(
+      (clon) => String(clon.dataset.articuloId) !== String(idArticulo),
     );
-    if (clon) {
-      clon.classList.remove("seleccionado");
-      clon.classList.remove("pulse");
-      this.clonesSeleccionados = this.clonesSeleccionados.filter(
-        (c) => c.dataset.articuloId != idArticulo,
-      );
-    }
-    // quitar clase 'seleccionado' del DOM
-    const elemento = this.todosLosArticulos.find(
-      (e) => e.dataset.articuloId == idArticulo,
-    );
-
-    if (elemento) {
-      elemento.classList.remove("seleccionado");
-      elemento.classList.remove("pulse");
-    }
+    this.actualizarSeleccionVisual(idArticulo, false);
 
     // actualizar contador del carrito
     this.cantidadArticulosCarrito.textContent =
@@ -1807,6 +2199,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     botonLlamarMesero = document.getElementById("boton-llamar-mesero");
     botonPedirCuenta = document.getElementById("boton-pedir-cuenta");
     const posicionActual = window.scrollY;
+    pantalla.actualizarBotonVolverArriba(posicionActual);
 
     if (20 > posicionActual) {
       header.classList.remove("minimizado");
@@ -1829,4 +2222,5 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     ultimaPosicionScroll = posicionActual;
   });
+  pantalla.actualizarBotonVolverArriba(window.scrollY);
 });

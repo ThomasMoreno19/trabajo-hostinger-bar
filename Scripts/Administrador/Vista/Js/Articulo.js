@@ -35,7 +35,7 @@ class ArticuloVista {
       </svg>`;
   }
 
-  mostrarUna(precio_activo = 1, paraClientes = false) {
+  mostrarUna(precio_activo = 1, paraClientes = false, interactivo = true) {
     const divArticulo = document.createElement("div");
     divArticulo.classList.add("articulo");
     divArticulo.dataset.articuloId = this.id; //🤣😎
@@ -112,23 +112,25 @@ class ArticuloVista {
         infoContainer.appendChild(pDescripcion);
       }
 
-      divArticulo.addEventListener("click", () => {
-        const event = new CustomEvent("articuloSeleccionado", { detail: this });
-        document.dispatchEvent(event);
+      if (interactivo) {
+        divArticulo.addEventListener("click", () => {
+          const event = new CustomEvent("articuloSeleccionado", { detail: this });
+          document.dispatchEvent(event);
 
-        const callback = window.gestorDeArticulosCallback;
-        if (!paraClientes || typeof callback !== "function") {
-          divArticulo.classList.toggle("seleccionado");
-        }
+          const callback = window.gestorDeArticulosCallback;
+          if (!paraClientes || typeof callback !== "function") {
+            divArticulo.classList.toggle("seleccionado");
+          }
 
-        divArticulo.classList.remove("pulse");
-        void divArticulo.offsetWidth;
-        divArticulo.classList.add("pulse");
+          divArticulo.classList.remove("pulse");
+          void divArticulo.offsetWidth;
+          divArticulo.classList.add("pulse");
 
-        if (typeof callback === "function") {
-          callback(this);
-        }
-      });
+          if (typeof callback === "function") {
+            callback(this);
+          }
+        });
+      }
 
       divArticulo.appendChild(infoContainer);
     } else {
@@ -166,6 +168,23 @@ class ArticuloVista {
                     <input type="text" name="codigo-carta" id="input-codigo-carta" value="${this.codigo_carta || ""}">
                 </div>
                 <div class="form-group">
+                    <label>Imagen:</label>
+                    <input type="file" id="imagen-articulo" name="imagen" accept="image/*" hidden>
+                    <div style="position: relative; display: inline-block; margin-top: 8px; border: 2px dashed #888; border-radius: 8px;">
+                      <button type="button" id="selector-imagen-articulo" aria-label="Agregar o cambiar imagen" style="display: block; padding: 4px; border: 0; background: none; cursor: pointer;">
+                        <img
+                          id="preview-imagen-articulo"
+                          src="${this.logo_url && !this.logo_url.endsWith("Vacio.png") ? this.logo_url : "../../../../Archivos/Iconos/image.svg"}"
+                          alt="Imagen actual del artículo"
+                          style="display: block; width: 180px; height: 140px; object-fit: contain;"
+                        >
+                      </button>
+                      <button type="button" id="boton-eliminar-imagen-articulo" aria-label="Eliminar imagen" title="Eliminar imagen" style="position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; padding: 5px; border: 0; border-radius: 5px; background: rgba(0, 0, 0, 0.15); cursor: pointer;">
+                        <img src="../../../../Archivos/Iconos/trash.svg" alt="" width="20" height="20" style="display: block; filter: invert(16%) sepia(96%) saturate(7481%) hue-rotate(358deg) brightness(96%) contrast(115%);">
+                      </button>
+                    </div>
+                </div>
+                <div class="form-group">
                     <label for="input-descripcion">Descripción:</label>
                     <input type="text" name="descripcion" id="input-descripcion" value="${this.descripcion || ""}">
                 </div>
@@ -182,7 +201,7 @@ class ArticuloVista {
                     <input type="number" name="precio3" id="input-precio3" value="${precioSinPuntos3}" required>
                 </div>
                 <button type="button" class="submit-button" id="boton-subir-video-articulo">Subir video</button>
-                <button type="submit" class="submit-button">Guardar Cambios</button>
+                <button type="submit" class="submit-button">Guardar</button>
             </form>
         `;
 

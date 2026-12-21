@@ -119,14 +119,25 @@
     </button>
   </div>
 
-  <button id="boton-carrito" class="hidden" type="button">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" id="icono-carrito">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"></path>
-    </svg>
-    <div class="text">
-      <span id="cantidad-articulos-carrito"></span>
-    </div>
-  </button>
+  <div id="botones-flotantes-carta">
+    <button id="boton-volver-arriba" class="hidden" type="button" aria-label="Volver arriba" title="Volver arriba">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19.5V4.5m0 0L5.25 11.25M12 4.5l6.75 6.75"></path>
+      </svg>
+    </button>
+
+    <button id="boton-carrito" class="hidden" type="button">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="icono-carrito" class="lucide lucide-shopping-cart">
+        <path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"></path>
+        <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"></path>
+        <circle cx="18" cy="20" r="2"></circle>
+        <circle cx="8" cy="20" r="2"></circle>
+      </svg>
+      <div class="text">
+        <span id="cantidad-articulos-carrito"></span>
+      </div>
+    </button>
+  </div>
 
   <div class="lista-central" id="lista-central">
 
@@ -151,6 +162,8 @@
           stroke-linejoin="round" />
       </svg>
     </div>
+
+    <div id="filtro-letras-rubros" class="filtro-letras-rubros hidden" aria-label="Filtrar rubros por inicial"></div>
 
     <div class="loader" id="loader">
       <div class="cup">

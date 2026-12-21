@@ -25,13 +25,15 @@
 
 .encabezado-articulo-variantes {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 31px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 0 0 24px;
 }
 
 .contenido-modal-variantes h2 {
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   margin: 0;
   color: #e9b44c;
@@ -54,6 +56,32 @@
   white-space: pre-wrap;
 }
 
+.observaciones-modal-articulo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.observacion-modal-articulo {
+  box-sizing: border-box;
+  width: 100%;
+  height: 70px;
+  padding: 10px;
+  border: 1px solid #666;
+  border-radius: 8px;
+  background: #2b2b2e;
+  color: #fff;
+  font: inherit;
+  line-height: 1.35;
+  resize: none;
+  overflow-y: auto;
+}
+
+.observacion-modal-articulo::placeholder {
+  color: #aaa;
+}
+
 .cantidad-articulo-variantes,
 .fila-variante {
   display: flex;
@@ -64,10 +92,51 @@
 
 .cantidad-articulo-variantes {
   flex: 0 0 auto;
-  margin-left: auto;
+  align-self: flex-start;
+  width: fit-content;
+  margin: 0 0 18px;
   padding: 6px 10px;
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.15);
+}
+
+.boton-quitar-articulo {
+  display: inline-flex;
+  width: 25px;
+  height: 25px;
+  padding: 3px;
+  flex: 0 0 auto;
+  align-self: flex-end;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.15);
+  color: #f5b73a;
+  cursor: pointer;
+}
+
+#modal-seleccion-articulo .boton-quitar-articulo {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+}
+
+#modal-seleccion-articulo .boton-quitar-articulo svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
+.boton-quitar-articulo:hover {
+  color: #e9b44c;
+}
+
+.boton-quitar-articulo:focus-visible {
+  outline: 2px solid #f5b73a;
+  outline-offset: 2px;
 }
 
 .cantidad-articulo-variantes .stepper-cantidad .btn-cant {
@@ -163,6 +232,7 @@
 .acciones-modal-variantes {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 10px;
   margin-top: 18px;
 }
@@ -175,16 +245,35 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .boton-cancelar-variantes {
-  background: #48484b;
+  background: transparent;
   color: #fff;
+  text-decoration: underline;
 }
 
 .boton-agregar-variantes {
+  display: grid !important;
+  grid-template-columns: 1fr auto 1fr;
   background: #e9b44c;
   color: #211a0c;
+}
+
+.boton-agregar-variantes svg {
+  position: static;
+  grid-column: 1;
+  justify-self: end;
+  margin-right: 6px;
+}
+
+.boton-agregar-variantes span {
+  grid-column: 2;
+  text-align: center;
 }
 
 .boton-agregar-variantes:disabled {
@@ -203,10 +292,11 @@
   }
 
   .acciones-modal-variantes {
-    flex-direction: column-reverse;
+    flex-direction: row;
   }
 
   .acciones-modal-variantes button {
-    width: 100%;
+    width: auto;
+    flex: 1 1 0;
   }
 }
